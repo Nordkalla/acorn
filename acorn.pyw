@@ -1002,10 +1002,30 @@ class Acorn(QMainWindow):
             self.button("+ New ticket", self.new_ticket, True)
         )
 
+        from acorn_draft import open_draft_ticket
+
+        self.draft_button = self.button(
+            "Draft ticket",
+            lambda: open_draft_ticket(self)
+        )
+        self.draft_button.setToolTip(
+            "Turn an idea into a development-ticket prompt"
+        )
+        self.draft_button.setIcon(QIcon(asset("draft_ticket")))
+        self.draft_button.setIconSize(QSize(19, 19))
+
         from acorn_library import AcornLibrary
 
         self.library = AcornLibrary(self, db)
-        left.addWidget(self.library.button)
+        self.library.button.setIcon(QIcon(asset("library")))
+        self.library.button.setIconSize(QSize(19, 19))
+        self.library.button.setText("Library")
+
+        utility_row = QHBoxLayout()
+        utility_row.setSpacing(6)
+        utility_row.addWidget(self.draft_button, 1)
+        utility_row.addWidget(self.library.button, 1)
+        left.addLayout(utility_row)
 
 
         self.search = QLineEdit()

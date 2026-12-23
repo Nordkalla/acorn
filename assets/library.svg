@@ -1,25 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg"
-    width="24" height="24" viewBox="0 0 24 24">
-
-    <g stroke="#718b65" stroke-width="1.1"
-       stroke-linejoin="round">
-
-        <rect x="3" y="4" width="5" height="16"
-              rx="1.2" fill="#b9cba9"/>
-
-        <rect x="9" y="3" width="5" height="17"
-              rx="1.2" fill="#e2d6b8"/>
-
-        <path d="M15 5 L19 4 L22 19
-                 L18 20 Z"
-              fill="#c6cdb9"/>
-
-        <path d="M4 7 H7 M4 17 H7
-                 M10 6 H13 M10 17 H13"
-              fill="none"/>
-
-        <path d="M2 21 H23"
-              stroke-linecap="round"/>
-
-    </g>
+     viewBox="0 0 24 24">
+  <g stroke="#718767" stroke-width="1.25"
+     stroke-linecap="round" stroke-linejoin="round"
+     fill="#d2dfc9">
+    <rect x="2.5" y="4" width="5" height="16" rx="1"/>
+    <rect x="8.5" y="3" width="5" height="17" rx="1"/>
+    <path d="M15 5L19 4L23 19L19 20Z"/>
+    <path d="M3 8H7M9 7H13M3 17H7M9 17H13"
+          fill="none"/>
+    <path d="M16 8L20 7M18 17L22 16"
+          fill="none"/>
+  </g>
 </svg>

@@ -32,3 +32,4 @@ acorn_tasks.json
 backups/
 __pycache__/
 .venv*/
+!/acorn_draft.py
