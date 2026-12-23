@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="300" height="39"
+     viewBox="0 0 300 39">
+
+    <g stroke="#a0af93"
+       stroke-width="1.2"
+       stroke-linecap="round"
+       fill="none">
+
+        <path d="M8 20 H126"/>
+        <path d="M174 20 H292"/>
+
+    </g>
+
+    <g transform="translate(150 20) scale(1.35)"
+       fill="none"
+       stroke="#829776"
+       stroke-width="1.1"
+       stroke-linecap="round"
+       stroke-linejoin="round">
+
+        <path d="M-12 5 Q0 -7 12 -4"/>
+
+        <path d="M-6 0 Q-15 -2 -13 -8
+                 Q-6 -7 -6 0"
+              fill="#d7e0cc"/>
+
+        <path d="M0 -3 Q-5 -12 1 -12
+                 Q6 -8 0 -3"
+              fill="#c5d3b9"/>
+
+        <path d="M4 -4 Q10 4 15 0
+                 Q12 -5 4 -4"
+              fill="#d7e0cc"/>
+
+    </g>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+    width="340" height="14" viewBox="0 0 340 14">
+
+  <g fill="none" stroke="#b2bda4"
+     stroke-width="0.9">
+    <path d="M8 7 H156"/>
+    <path d="M184 7 H332"/>
+  </g>
+
+  <path d="M170 2 L175 7 L170 12 L165 7Z"
+        fill="#c8b58b" stroke="#b3a078"
+        stroke-width="0.7"/>
+
+  <circle cx="160" cy="7" r="1.5"
+          fill="#a8b59a"/>
+  <circle cx="180" cy="7" r="1.5"
+          fill="#a8b59a"/>
+
+</svg>

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+    width="64" height="72" viewBox="0 0 64 72">
+
+  <g fill="none" stroke="#829675"
+     stroke-width="1.6" stroke-linecap="round">
+    <path d="M28 67 Q34 43 32 15"/>
+    <path d="M29 61 Q19 42 12 30"/>
+    <path d="M30 59 Q45 40 51 24"/>
+    <path d="M31 48 Q40 33 43 14"/>
+  </g>
+
+  <g fill="#b4c5a3" stroke="#829675"
+     stroke-width="0.8">
+    <path d="M30 52 Q14 51 14 40
+             Q26 39 30 52Z"/>
+    <path d="M31 43 Q45 46 47 34
+             Q35 32 31 43Z"/>
+    <path d="M27 59 Q15 62 10 51
+             Q22 49 27 59Z"/>
+    <path d="M35 54 Q48 56 53 44
+             Q41 43 35 54Z"/>
+    <path d="M31 32 Q21 31 21 22
+             Q30 22 31 32Z"/>
+  </g>
+
+  <g transform="translate(32 14)"
+     fill="#dcb9b5" stroke="#b58e8b"
+     stroke-width="0.65">
+    <ellipse cy="-5" rx="3.8" ry="6"/>
+    <ellipse cy="-5" rx="3.8" ry="6"
+             transform="rotate(72)"/>
+    <ellipse cy="-5" rx="3.8" ry="6"
+             transform="rotate(144)"/>
+    <ellipse cy="-5" rx="3.8" ry="6"
+             transform="rotate(216)"/>
+    <ellipse cy="-5" rx="3.8" ry="6"
+             transform="rotate(288)"/>
+    <circle r="3.3" fill="#c5ad74"
+            stroke="#a48e60"/>
+  </g>
+
+  <g transform="translate(12 29)"
+     fill="#e9dfb7" stroke="#c0b18a"
+     stroke-width="0.7">
+    <ellipse cy="-4" rx="3" ry="4.8"/>
+    <ellipse cy="-4" rx="3" ry="4.8"
+             transform="rotate(72)"/>
+    <ellipse cy="-4" rx="3" ry="4.8"
+             transform="rotate(144)"/>
+    <ellipse cy="-4" rx="3" ry="4.8"
+             transform="rotate(216)"/>
+    <ellipse cy="-4" rx="3" ry="4.8"
+             transform="rotate(288)"/>
+    <circle r="2.5" fill="#bda36c"/>
+  </g>
+
+  <g transform="translate(51 23)"
+     fill="#c5c4d9" stroke="#9b9cb7"
+     stroke-width="0.7">
+    <ellipse cy="-4" rx="3" ry="4.8"/>
+    <ellipse cy="-4" rx="3" ry="4.8"
+             transform="rotate(72)"/>
+    <ellipse cy="-4" rx="3" ry="4.8"
+             transform="rotate(144)"/>
+    <ellipse cy="-4" rx="3" ry="4.8"
+             transform="rotate(216)"/>
+    <ellipse cy="-4" rx="3" ry="4.8"
+             transform="rotate(288)"/>
+    <circle r="2.5" fill="#c5ad74"/>
+  </g>
+
+  <g fill="#d9b6a5" stroke="#b99a89"
+     stroke-width="0.7">
+    <ellipse cx="43" cy="13" rx="3" ry="5"
+             transform="rotate(18 43 13)"/>
+    <ellipse cx="48" cy="9" rx="2.5" ry="4"
+             transform="rotate(35 48 9)"/>
+  </g>
+
+  <path d="M23 62 Q30 65 37 61"
+        fill="none" stroke="#c1a47b"
+        stroke-width="2.2"
+        stroke-linecap="round"/>
+
+</svg>

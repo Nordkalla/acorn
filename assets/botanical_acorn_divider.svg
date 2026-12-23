@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="42" viewBox="0 0 300 42">
+<g fill="none" stroke="#9aaa89" stroke-width="1.2">
+<path d="M12 23 Q75 34 134 22"/>
+<path d="M288 23 Q225 34 166 22"/>
+</g>
+<ellipse cx="32" cy="19" rx="9" ry="3.5" transform="rotate(30 32 19)" fill="#a9b998"/><ellipse cx="37" cy="29" rx="8" ry="3" transform="rotate(-30 37 29)" fill="#91a580"/><ellipse cx="55" cy="19" rx="9" ry="3.5" transform="rotate(30 55 19)" fill="#a9b998"/><ellipse cx="60" cy="29" rx="8" ry="3" transform="rotate(-30 60 29)" fill="#91a580"/><ellipse cx="78" cy="19" rx="9" ry="3.5" transform="rotate(30 78 19)" fill="#a9b998"/><ellipse cx="83" cy="29" rx="8" ry="3" transform="rotate(-30 83 29)" fill="#91a580"/><ellipse cx="101" cy="19" rx="9" ry="3.5" transform="rotate(30 101 19)" fill="#a9b998"/><ellipse cx="106" cy="29" rx="8" ry="3" transform="rotate(-30 106 29)" fill="#91a580"/><ellipse cx="122" cy="19" rx="9" ry="3.5" transform="rotate(30 122 19)" fill="#a9b998"/><ellipse cx="127" cy="29" rx="8" ry="3" transform="rotate(-30 127 29)" fill="#91a580"/><ellipse cx="178" cy="19" rx="9" ry="3.5" transform="rotate(-30 178 19)" fill="#a9b998"/><ellipse cx="173" cy="29" rx="8" ry="3" transform="rotate(30 173 29)" fill="#91a580"/><ellipse cx="199" cy="19" rx="9" ry="3.5" transform="rotate(-30 199 19)" fill="#a9b998"/><ellipse cx="194" cy="29" rx="8" ry="3" transform="rotate(30 194 29)" fill="#91a580"/><ellipse cx="222" cy="19" rx="9" ry="3.5" transform="rotate(-30 222 19)" fill="#a9b998"/><ellipse cx="217" cy="29" rx="8" ry="3" transform="rotate(30 217 29)" fill="#91a580"/><ellipse cx="245" cy="19" rx="9" ry="3.5" transform="rotate(-30 245 19)" fill="#a9b998"/><ellipse cx="240" cy="29" rx="8" ry="3" transform="rotate(30 240 29)" fill="#91a580"/><ellipse cx="268" cy="19" rx="9" ry="3.5" transform="rotate(-30 268 19)" fill="#a9b998"/><ellipse cx="263" cy="29" rx="8" ry="3" transform="rotate(30 263 29)" fill="#91a580"/>
+<path d="M141 20 Q140 36 150 38
+Q160 36 159 20Z"
+fill="#bc976e" stroke="#987953" stroke-width="1"/>
+<path d="M139 20 Q139 8 150 8
+Q161 8 161 20Z"
+fill="#82936c" stroke="#697d58" stroke-width="1"/>
+<path d="M150 9 Q147 4 153 3"
+fill="none" stroke="#697d58"
+stroke-width="2" stroke-linecap="round"/>
+<g stroke="#a8b596" stroke-width=".8">
+<path d="M143 13 L149 19 M149 10 L158 18"/>
+<path d="M157 12 L151 19 M151 10 L142 18"/>
+</g>
+</svg>
