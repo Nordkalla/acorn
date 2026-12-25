@@ -1564,7 +1564,7 @@ class Acorn(QMainWindow):
         from pathlib import Path as ForagePath
 
         self.forage_button = QPushButton(
-            "Forage\\nFind what you've tucked away"
+            "Forage\nFind what you've tucked away"
         )
 
         self.forage_button.setIcon(

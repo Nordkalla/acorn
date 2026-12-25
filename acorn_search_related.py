@@ -5,6 +5,7 @@ import re
 from collections import defaultdict
 
 from acorn_embeddings import cosine
+from acorn_search import stand_out
 
 
 def cached_vectors(index, config):
@@ -147,8 +148,10 @@ def refine_results(
         )
 
     try:
-        semantic = index.semantic(
-            query, limit=100, **filters
+        # Score every candidate: stand_out() compares each match
+        # with the query's background, not with a fixed cut-off.
+        candidates = index.semantic(
+            query, limit=None, **filters
         )
 
     except Exception as exc:
@@ -161,19 +164,22 @@ def refine_results(
             query, limit=limit, **filters
         )
 
+    semantic = stand_out(candidates, floor=threshold)
+
     semantic_scores = {
         item["uid"]: item["score"]
-        for item in semantic
+        for item in candidates
     }
+
+    relevant = {item["uid"] for item in semantic}
 
     if mode == "semantic":
         results = []
 
         for item in semantic:
-            if item["score"] >= threshold:
-                item = dict(item)
-                item["semantic_score"] = item["score"]
-                results.append(item)
+            item = dict(item)
+            item["semantic_score"] = item["score"]
+            results.append(item)
 
         return results[:limit]
 
@@ -192,11 +198,7 @@ def refine_results(
         for rank, item in enumerate(collection, 1):
             uid = item["uid"]
 
-            if (
-                uid not in keyword_ids
-                and semantic_scores.get(uid, -1)
-                    < threshold
-            ):
+            if uid not in keyword_ids and uid not in relevant:
                 continue
 
             combined[uid] = dict(item)

@@ -10,7 +10,8 @@ from acorn_embeddings import (
 
 from acorn_search import (
     ForageIndex,
-    SearchDocument
+    SearchDocument,
+    stand_out
 )
 
 provider = EmbeddingProvider()
@@ -152,5 +153,61 @@ with tempfile.TemporaryDirectory() as directory:
 
     finally:
         index.close()
+
+# Relevance filtering: deterministic, no embedding service needed.
+
+background = [
+    {"uid": f"noise:{n}", "score": 0.44 + (n % 7) * 0.015}
+    for n in range(30)
+]
+strong = {"uid": "match", "score": 0.72}
+close = {"uid": "close", "score": 0.66}
+
+kept = {r["uid"] for r in stand_out(background + [strong, close])}
+assert kept == {"match", "close"}, kept
+print("PASS: Only matches that stand out from the background survive")
+
+kept = {r["uid"] for r in stand_out(background)}
+assert len(kept) <= 3, kept
+print("PASS: A query with no real match returns little or nothing")
+
+few = [{"uid": "a", "score": 0.52}, {"uid": "b", "score": 0.61}]
+assert [r["uid"] for r in stand_out(few)] == ["b"]
+print("PASS: Small collections use a stricter floor")
+
+assert stand_out([]) == []
+
+with tempfile.TemporaryDirectory() as folder:
+    words = ForageIndex(
+        Path(folder) / "keyword.db", provider=provider
+    )
+
+    try:
+        words.synchronize([
+            SearchDocument(uid="a", kind="ticket",
+                           title="Tooltip polish",
+                           body="Today the tooltip moves."),
+            SearchDocument(uid="b", kind="ticket",
+                           title="Server backups",
+                           body="Back up the server nightly."),
+        ])
+
+        found = {r["uid"] for r in words.keyword(
+            "how to back up my server"
+        )}
+        assert found == {"b"}, found
+        print("PASS: Common words no longer match everything")
+
+        # Only common words: fall back to matching them literally,
+        # whole words only ("to" must not match "tooltip").
+        found = {r["uid"] for r in words.keyword("to")}
+        assert found == set(), found
+
+        found = {r["uid"] for r in words.keyword("the")}
+        assert found == {"a", "b"}, found
+        print("PASS: Queries of only common words match whole words")
+
+    finally:
+        words.close()
 
 print("\nForage backend smoke tests finished.")
