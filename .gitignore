@@ -36,3 +36,6 @@ __pycache__/
 
 # Project license
 !/LICENSE
+
+# Official macOS launcher
+!/launch-mac.sh

@@ -285,6 +285,14 @@ class ClickableTaskRow(QWidget):
             QWidget#clickableTaskRow:hover {
                 background: #e8eddf;
             }
+
+            QWidget#clickableTaskRow QCheckBox,
+            QWidget#clickableTaskRow QCheckBox:hover,
+            QWidget#clickableTaskRow QLabel,
+            QWidget#clickableTaskRow QLabel:hover {
+                background: transparent;
+                border: none;
+            }
         """)
 
     def mouseReleaseEvent(self, event):
@@ -307,7 +315,9 @@ class LittleList(TaskDialog):
     def __init__(self, manager):
         super().__init__(manager)
 
-        self.resize(490, 470)
+        self.collapsed_categories = set()
+
+        self.resize(720, 560)
 
         self.heading(
             "The little list",
@@ -342,7 +352,22 @@ class LittleList(TaskDialog):
         add.setFixedWidth(40)
         add.clicked.connect(self.add_task)
 
+        self.category_entry = QComboBox()
+        self.category_entry.setEditable(True)
+        self.category_entry.setMinimumWidth(130)
+        self.category_entry.setMaximumWidth(190)
+
+        self.category_entry.addItem("")
+        self.category_entry.lineEdit().setPlaceholderText(
+            "Category (optional)"
+        )
+
+        self.category_entry.setToolTip(
+            "Choose an existing category or type a new one"
+        )
+
         entry_row.addWidget(self.entry, 1)
+        entry_row.addWidget(self.category_entry)
         entry_row.addWidget(add)
 
         self.layout.addLayout(entry_row)
@@ -390,14 +415,102 @@ class LittleList(TaskDialog):
 
             self.rows.addWidget(empty)
 
+        categories = {}
+
         for task in self.manager.tasks:
+            category = str(task.get("category") or "").strip()
+            categories.setdefault(category, []).append(task)
+
+        selected_category = self.category_entry.currentText()
+
+        self.category_entry.blockSignals(True)
+        self.category_entry.clear()
+        self.category_entry.addItem("")
+        self.category_entry.addItems(
+            sorted(
+                (c for c in categories if c),
+                key=str.casefold
+            )
+        )
+        self.category_entry.setEditText(selected_category)
+        self.category_entry.blockSignals(False)
+
+        grouped = []
+
+        for category in sorted(
+            categories,
+            key=lambda c: (bool(c), c.casefold())
+        ):
+            members = categories[category]
+
+            collapsed = (
+                category in self.collapsed_categories
+            )
+
+            remaining = sum(
+                not task["done"] for task in members
+            )
+
+            heading = QPushButton(
+                ("▸ " if collapsed else "▾ ")
+                + (category or "Inbox")
+                + f"  ({remaining}/{len(members)})"
+            )
+
+            heading.setStyleSheet(
+                "QPushButton {"
+                "text-align: left;"
+                "font-weight: bold;"
+                "background: #e4eadf;"
+                "border: none;"
+                "border-radius: 7px;"
+                "padding: 8px 10px;"
+                "color: #526d4c;"
+                "}"
+                "QPushButton:hover {"
+                "background: #d3dfca;"
+                "}"
+            )
+
+            heading.clicked.connect(
+                lambda checked=False, c=category:
+                    self.toggle_category(c)
+            )
+
+            grouped.append(("heading", heading))
+
+            if not collapsed:
+                grouped.extend(
+                    ("task", task) for task in members
+                )
+
+        for kind, value in grouped:
+            if kind == "heading":
+                self.rows.addWidget(value)
+                continue
+
+            task = value
             row = ClickableTaskRow()
+
+            row.setContextMenuPolicy(
+                Qt.ContextMenuPolicy.CustomContextMenu
+            )
+
+            row.customContextMenuRequested.connect(
+                lambda pos, r=row, t=task:
+                    self.task_menu(r, pos, t)
+            )
 
             layout = QHBoxLayout(row)
             layout.setContentsMargins(4, 5, 4, 5)
             layout.setSpacing(10)
 
             check = QCheckBox()
+            check.setAutoFillBackground(False)
+            check.setStyleSheet(
+                "QCheckBox { background: transparent; }"
+                "QCheckBox:hover { background: transparent; }"
+            )
             row.checkbox = check
 
             check.setCursor(
@@ -436,10 +549,174 @@ class LittleList(TaskDialog):
 
             layout.addWidget(label, 1)
 
+            more = QPushButton("⋯")
+            more.setFixedSize(30, 26)
+            more.setToolTip("Task actions")
+
+            more.setCursor(
+                Qt.CursorShape.PointingHandCursor
+            )
+
+            more.setStyleSheet(
+                "QPushButton {"
+                "background: transparent;"
+                "border: none;"
+                "color: #71836a;"
+                "font-size: 20px;"
+                "padding: 0;"
+                "}"
+                "QPushButton:hover {"
+                "background: #e4eadf;"
+                "border-radius: 5px;"
+                "}"
+            )
+
+            more.clicked.connect(
+                lambda checked=False, r=row, t=task:
+                    self.task_menu(
+                        r, r.rect().bottomRight(), t
+                    )
+            )
+
+            layout.addWidget(more)
+
             self.rows.addWidget(row)
 
         self.rows.addStretch(1)
         self.update_count()
+
+    def toggle_category(self, category):
+        if category in self.collapsed_categories:
+            self.collapsed_categories.remove(category)
+        else:
+            self.collapsed_categories.add(category)
+
+        self.refresh()
+
+    def update_task(self, ident, **changes):
+        updated = [
+            dict(task, **changes)
+            if task["id"] == ident else dict(task)
+            for task in self.manager.tasks
+        ]
+
+        if self.manager.commit(updated):
+            self.refresh()
+
+    def task_menu(self, row, position, task):
+        from PySide6.QtWidgets import QMenu
+
+        menu = QMenu(self)
+
+        menu.addAction(
+            "Copy task",
+            lambda: QApplication.clipboard().setText(
+                task["text"]
+            )
+        )
+
+        menu.addAction(
+            "Draft ticket prompt...",
+            lambda: self.draft_task(task)
+        )
+
+        menu.addSeparator()
+
+        menu.addAction(
+            "Edit task...",
+            lambda: self.edit_task(task)
+        )
+
+        categories = menu.addMenu("Move to category")
+
+        categories.addAction(
+            "Inbox (uncategorized)",
+            lambda: self.update_task(
+                task["id"], category=""
+            )
+        )
+
+        names = sorted(
+            {
+                str(t.get("category") or "").strip()
+                for t in self.manager.tasks
+            } - {""},
+            key=str.casefold
+        )
+
+        for name in names:
+            categories.addAction(
+                name,
+                lambda checked=False, c=name:
+                    self.update_task(
+                        task["id"], category=c
+                    )
+            )
+
+        categories.addSeparator()
+
+        categories.addAction(
+            "New category...",
+            lambda: self.categorize_task(task)
+        )
+
+        menu.exec(row.mapToGlobal(position))
+
+    def edit_task(self, task):
+        from PySide6.QtWidgets import QInputDialog
+
+        text, accepted = QInputDialog.getMultiLineText(
+            self,
+            "Edit task",
+            "Task:",
+            task["text"]
+        )
+
+        if accepted and text.strip():
+            self.update_task(
+                task["id"],
+                text=text.strip()
+            )
+
+    def categorize_task(self, task):
+        from PySide6.QtWidgets import QInputDialog
+
+        category, accepted = QInputDialog.getText(
+            self,
+            "Task category",
+            "Category:",
+            text=str(task.get("category") or "")
+        )
+
+        if accepted:
+            category = category.strip()
+            self.collapsed_categories.discard(category)
+
+            self.update_task(
+                task["id"],
+                category=category
+            )
+
+    def draft_task(self, task):
+        from acorn_draft import DraftTicket
+
+        dialog = DraftTicket(self.manager.owner)
+
+        # Parent the draft to the Little List so that
+        # the modal dialog appears above it.
+        dialog.setParent(
+            self,
+            Qt.WindowType.Dialog
+        )
+
+        dialog.setModal(True)
+
+        dialog.project.setText(
+            str(task.get("category") or "")
+        )
+
+        dialog.idea.setPlainText(task["text"])
+        dialog.exec()
 
     def style_task(self, label, checked):
         font = label.font()
@@ -447,15 +724,16 @@ class LittleList(TaskDialog):
         label.setFont(font)
 
         label.setStyleSheet(
-            "color: #929c88;"
+            "background: transparent; color: #929c88;"
             if checked else
-            "color: #40583a;"
+            "background: transparent; color: #40583a;"
         )
 
     def toggle(self, ident, checked, label, control):
         if self.manager.set_checked(ident, checked):
             self.style_task(label, checked)
             self.update_count()
+            QTimer.singleShot(0, self.refresh)
         else:
             previous = control.blockSignals(True)
             control.setChecked(not checked)
@@ -477,16 +755,16 @@ class LittleList(TaskDialog):
         )
 
     def add_task(self):
-        if self.manager.add(self.entry.text()):
+        category = self.category_entry.currentText().strip()
+
+        self.collapsed_categories.discard(category)
+
+        if self.manager.add(
+            self.entry.text(),
+            category=category
+        ):
             self.entry.clear()
             self.entry.setFocus()
-
-            QTimer.singleShot(
-                0,
-                lambda: self.scroll.verticalScrollBar().setValue(
-                    self.scroll.verticalScrollBar().maximum()
-                )
-            )
 
     def done(self, result):
         if self.manager.clear_completed():
@@ -606,7 +884,7 @@ class AcornTasks(QObject):
         self.tasks = tasks
         return True
 
-    def add(self, text):
+    def add(self, text, category=""):
         text = text.strip()
 
         if not text:
@@ -615,7 +893,8 @@ class AcornTasks(QObject):
         updated = self.tasks + [{
             "id": uuid.uuid4().hex,
             "text": text,
-            "done": False
+            "done": False,
+            "category": category.strip()
         }]
 
         if not self.commit(updated):

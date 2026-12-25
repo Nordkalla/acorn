@@ -56,299 +56,7 @@ GREEN = "#526d4c"
 INK = "#354432"
 MUTED = "#7b8974"
 
-STYLE = """
-QWidget {
-    font-family: 'Segoe UI';
-    font-size: 13px;
-    color: #354432;
-    background: #f7f5ee;
-}
-QFrame#sidebar {
-    background: #e4eadf;
-    border-right: 1px solid #d3ddcc;
-}
-QFrame#sidebar QLabel {
-    background: transparent;
-}
-QLabel#brand {
-    font-family: Georgia;
-    font-size: 34px;
-    font-weight: bold;
-    color: #40583b;
-}
-QLabel#muted {
-    color: #7b8974;
-    font-size: 12px;
-}
-QLabel#section {
-    color: #708269;
-    font-size: 11px;
-    font-weight: bold;
-}
-QPushButton {
-    background: #e4eadf;
-    border: 1px solid #d4decd;
-    border-radius: 8px;
-    padding: 9px 14px;
-    font-weight: 500;
-}
-QPushButton:hover {
-    background: #d3dfca;
-    border-color: #b6c8ad;
-}
-QPushButton:pressed {
-    background: #c5d4bc;
-}
-QPushButton[primary="true"] {
-    background: #526d4c;
-    color: #fffdf8;
-    border-color: #526d4c;
-}
-QPushButton[primary="true"]:hover {
-    background: #64825d;
-}
-QPushButton:disabled {
-    color: #a1aa9c;
-    background: #eeeee7;
-    border-color: #e2e5dc;
-}
-QLineEdit, QComboBox {
-    background: #fffdf8;
-    border: 1px solid #d5ddce;
-    border-radius: 8px;
-    padding: 9px 11px;
-    selection-background-color: #c5d7bb;
-}
-QComboBox::drop-down {
-    subcontrol-origin: padding;
-    subcontrol-position: top right;
-    width: 25px;
-    border: none;
-}
-QComboBox::down-arrow {
-    image: url(@ASSETS@/expanded.svg);
-    width: 14px;
-    height: 14px;
-}
-QComboBox QAbstractItemView {
-    background: #fffdf8;
-    border: 1px solid #d5ddce;
-    selection-background-color: #c7d7be;
-    selection-color: #354432;
-    padding: 4px;
-}
-QPushButton[active="true"] {
-    background: #c7d7be;
-    border-color: #a7b99a;
-    font-weight: bold;
-}
-QLineEdit:focus, QComboBox:focus {
-    border-color: #8ca383;
-}
-QTextEdit#title {
-    background: transparent;
-    border: none;
-    padding: 5px 0px;
-    font-family: Georgia;
-    font-size: 27px;
-    font-weight: bold;
-}
-QTreeWidget {
-    background: #e4eadf;
-    border: none;
-    outline: none;
-    padding: 3px;
-}
-QTreeWidget::item {
-    min-height: 34px;
-    padding: 3px 5px;
-    border-radius: 6px;
-}
-QTreeWidget::item:hover {
-    background: #d9e3d2;
-}
-QTreeWidget::item:selected {
-    background: #c7d7be;
-    color: #354432;
-    border-radius: 0px;
-}
-QTreeWidget::branch {
-    background: #e4eadf;
-}
-QTreeWidget::branch:selected {
-    background: #e4eadf;
-}
-QTreeWidget::branch:has-children:closed {
-    image: url(@ASSETS@/collapsed.svg);
-}
-QTreeWidget::branch:has-children:open {
-    image: url(@ASSETS@/expanded.svg);
-}
-QTextEdit, QTextBrowser {
-    background: #fffdf8;
-    border: 1px solid #e0e3d8;
-    border-radius: 12px;
-    padding: 22px;
-    selection-background-color: #c5d7bb;
-    font-size: 15px;
-}
-QSplitter::handle {
-    background: #d9e1d3;
-    width: 4px;
-}
-QScrollBar:vertical {
-    background: transparent;
-    width: 10px;
-    margin: 3px;
-}
-QScrollBar::handle:vertical {
-    background: #b9c9b1;
-    border-radius: 4px;
-    min-height: 25px;
-}
-QScrollBar::add-line:vertical,
-QScrollBar::sub-line:vertical {
-    height: 0px;
-}
-QMenu {
-    background: #fffdf8;
-    border: 1px solid #d5ddce;
-    padding: 5px;
-}
-QMenu::item {
-    padding: 8px 20px;
-    border-radius: 5px;
-}
-QMenu::item:selected {
-    background: #dce6d5;
-}
-QDialog {
-    background: #f7f5ee;
-}
-QLabel#dialogHeading {
-    font-family: Georgia;
-    font-size: 23px;
-    font-weight: bold;
-    color: #40583b;
-}
-QLabel#dialogBody {
-    font-size: 14px;
-    color: #52634c;
-}
-QPushButton[danger="true"] {
-    background: #a66b5c;
-    border-color: #a66b5c;
-    color: #fffdf8;
-}
-QPushButton[danger="true"]:hover {
-    background: #925b4e;
-}
-QFrame#formatToolbar {
-    background: #eef1e8;
-    border: 1px solid #dce3d5;
-    border-radius: 9px;
-}
-QFrame#formatToolbar QPushButton {
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 5px;
-    padding: 5px 8px;
-    min-width: 19px;
-    color: #526d4c;
-}
-QFrame#formatToolbar QPushButton:hover {
-    background: #d6e2ce;
-    border-color: #c5d4bc;
-}
-QFrame#formatToolbar QPushButton:pressed {
-    background: #c7d7be;
-}
-QScrollArea#documentScroll {
-    background: #fcf9f0;
-    border: 1px solid #deded0;
-    border-radius: 8px;
-}
-QWidget#documentContent {
-    background: #faf8f0;
-}
-QTextBrowser#markdownSection {
-    background: #faf8f0;
-    border: none;
-    padding: 0px;
-}
-QFrame#codeCard {
-    background: #edf2e7;
-    border: 1px solid #d3dfca;
-    border-radius: 10px;
-}
-QFrame#codeHeader {
-    background: #dce6d4;
-    border: none;
-    border-top-left-radius: 9px;
-    border-top-right-radius: 9px;
-}
-QLabel#codeLanguage {
-    background: transparent;
-    color: #526d4c;
-    font-size: 12px;
-    font-weight: bold;
-}
-QPushButton#copyCode {
-    background: transparent;
-    border: 1px solid transparent;
-    color: #526d4c;
-    padding: 5px 9px;
-    border-radius: 5px;
-}
-QPushButton#copyCode:hover {
-    background: #c7d7be;
-}
-QPlainTextEdit#codeContent {
-    background: #edf2e7;
-    border: none;
-    color: #40583b;
-    font-family: Consolas;
-    font-size: 13px;
-    padding: 8px;
-    selection-background-color: #c7d7be;
-}
-QToolTip {
-    background: #f5f0e4;
-    color: #52634c;
-    border: 1px solid #bcc9ad;
-    padding: 7px;
-    font-size: 12px;
-}
-
-QScrollBar:horizontal {
-    background: #e8ede1;
-    height: 8px;
-    margin: 1px 3px;
-    border-radius: 4px;
-}
-
-QScrollBar::handle:horizontal {
-    background: #a9bb9d;
-    min-width: 30px;
-    border-radius: 3px;
-}
-
-QScrollBar::handle:horizontal:hover {
-    background: #879f79;
-}
-
-QScrollBar::add-line:horizontal,
-QScrollBar::sub-line:horizontal {
-    width: 0px;
-}
-
-QScrollBar::add-page:horizontal,
-QScrollBar::sub-page:horizontal,
-QScrollBar::add-page:vertical,
-QScrollBar::sub-page:vertical {
-    background: transparent;
-}
-"""
+STYLE = '\nQWidget {\n    font-family: \'__ACORN_UI_FONT__\';\n    font-size: 13px;\n    color: #354432;\n    background: #f7f5ee;\n}\nQFrame#sidebar {\n    background: #e4eadf;\n    border-right: 1px solid #d3ddcc;\n}\nQFrame#sidebar QLabel {\n    background: transparent;\n}\nQLabel#brand {\n    font-family: Georgia;\n    font-size: 34px;\n    font-weight: bold;\n    color: #40583b;\n}\nQLabel#muted {\n    color: #7b8974;\n    font-size: 12px;\n}\nQLabel#section {\n    color: #708269;\n    font-size: 11px;\n    font-weight: bold;\n}\nQPushButton {\n    background: #e4eadf;\n    border: 1px solid #d4decd;\n    border-radius: 8px;\n    padding: 9px 14px;\n    font-weight: 500;\n}\nQPushButton:hover {\n    background: #d3dfca;\n    border-color: #b6c8ad;\n}\nQPushButton:pressed {\n    background: #c5d4bc;\n}\nQPushButton[primary="true"] {\n    background: #526d4c;\n    color: #fffdf8;\n    border-color: #526d4c;\n}\nQPushButton[primary="true"]:hover {\n    background: #64825d;\n}\nQPushButton:disabled {\n    color: #a1aa9c;\n    background: #eeeee7;\n    border-color: #e2e5dc;\n}\nQLineEdit, QComboBox {\n    background: #fffdf8;\n    border: 1px solid #d5ddce;\n    border-radius: 8px;\n    padding: 9px 11px;\n    selection-background-color: #c5d7bb;\n}\nQComboBox::drop-down {\n    subcontrol-origin: padding;\n    subcontrol-position: top right;\n    width: 25px;\n    border: none;\n}\nQComboBox::down-arrow {\n    image: url(@ASSETS@/expanded.svg);\n    width: 14px;\n    height: 14px;\n}\nQComboBox QAbstractItemView {\n    background: #fffdf8;\n    border: 1px solid #d5ddce;\n    selection-background-color: #c7d7be;\n    selection-color: #354432;\n    padding: 4px;\n}\nQPushButton[active="true"] {\n    background: #c7d7be;\n    border-color: #a7b99a;\n    font-weight: bold;\n}\nQLineEdit:focus, QComboBox:focus {\n    border-color: #8ca383;\n}\nQTextEdit#title {\n    background: transparent;\n    border: none;\n    padding: 5px 0px;\n    font-family: Georgia;\n    font-size: 27px;\n    font-weight: bold;\n}\nQTreeWidget {\n    background: #e4eadf;\n    border: none;\n    outline: none;\n    padding: 3px;\n}\nQTreeWidget::item {\n    min-height: 34px;\n    padding: 3px 5px;\n    border-radius: 6px;\n}\nQTreeWidget::item:hover {\n    background: #d9e3d2;\n}\nQTreeWidget::item:selected {\n    background: #c7d7be;\n    color: #354432;\n    border-radius: 0px;\n}\nQTreeWidget::branch {\n    background: #e4eadf;\n}\nQTreeWidget::branch:selected {\n    background: #e4eadf;\n}\nQTreeWidget::branch:has-children:closed {\n    image: url(@ASSETS@/collapsed.svg);\n}\nQTreeWidget::branch:has-children:open {\n    image: url(@ASSETS@/expanded.svg);\n}\nQTextEdit, QTextBrowser {\n    background: #fffdf8;\n    border: 1px solid #e0e3d8;\n    border-radius: 12px;\n    padding: 22px;\n    selection-background-color: #c5d7bb;\n    font-size: 15px;\n}\nQSplitter::handle {\n    background: #d9e1d3;\n    width: 4px;\n}\nQScrollBar:vertical {\n    background: transparent;\n    width: 10px;\n    margin: 3px;\n}\nQScrollBar::handle:vertical {\n    background: #b9c9b1;\n    border-radius: 4px;\n    min-height: 25px;\n}\nQScrollBar::add-line:vertical,\nQScrollBar::sub-line:vertical {\n    height: 0px;\n}\nQMenu {\n    background: #fffdf8;\n    border: 1px solid #d5ddce;\n    padding: 5px;\n}\nQMenu::item {\n    padding: 8px 20px;\n    border-radius: 5px;\n}\nQMenu::item:selected {\n    background: #dce6d5;\n}\nQDialog {\n    background: #f7f5ee;\n}\nQLabel#dialogHeading {\n    font-family: Georgia;\n    font-size: 23px;\n    font-weight: bold;\n    color: #40583b;\n}\nQLabel#dialogBody {\n    font-size: 14px;\n    color: #52634c;\n}\nQPushButton[danger="true"] {\n    background: #a66b5c;\n    border-color: #a66b5c;\n    color: #fffdf8;\n}\nQPushButton[danger="true"]:hover {\n    background: #925b4e;\n}\nQFrame#formatToolbar {\n    background: #eef1e8;\n    border: 1px solid #dce3d5;\n    border-radius: 9px;\n}\nQFrame#formatToolbar QPushButton {\n    background: transparent;\n    border: 1px solid transparent;\n    border-radius: 5px;\n    padding: 5px 8px;\n    min-width: 19px;\n    color: #526d4c;\n}\nQFrame#formatToolbar QPushButton:hover {\n    background: #d6e2ce;\n    border-color: #c5d4bc;\n}\nQFrame#formatToolbar QPushButton:pressed {\n    background: #c7d7be;\n}\nQScrollArea#documentScroll {\n    background: #fcf9f0;\n    border: 1px solid #deded0;\n    border-radius: 8px;\n}\nQWidget#documentContent {\n    background: #faf8f0;\n}\nQTextBrowser#markdownSection {\n    background: #faf8f0;\n    border: none;\n    padding: 0px;\n}\nQFrame#codeCard {\n    background: #edf2e7;\n    border: 1px solid #d3dfca;\n    border-radius: 10px;\n}\nQFrame#codeHeader {\n    background: #dce6d4;\n    border: none;\n    border-top-left-radius: 9px;\n    border-top-right-radius: 9px;\n}\nQLabel#codeLanguage {\n    background: transparent;\n    color: #526d4c;\n    font-size: 12px;\n    font-weight: bold;\n}\nQPushButton#copyCode {\n    background: transparent;\n    border: 1px solid transparent;\n    color: #526d4c;\n    padding: 5px 9px;\n    border-radius: 5px;\n}\nQPushButton#copyCode:hover {\n    background: #c7d7be;\n}\nQPlainTextEdit#codeContent {\n    background: #edf2e7;\n    border: none;\n    color: #40583b;\n    font-family: __ACORN_MONO_FONT__;\n    font-size: 13px;\n    padding: 8px;\n    selection-background-color: #c7d7be;\n}\nQToolTip {\n    background: #f5f0e4;\n    color: #52634c;\n    border: 1px solid #bcc9ad;\n    padding: 7px;\n    font-size: 12px;\n}\n\nQScrollBar:horizontal {\n    background: #e8ede1;\n    height: 8px;\n    margin: 1px 3px;\n    border-radius: 4px;\n}\n\nQScrollBar::handle:horizontal {\n    background: #a9bb9d;\n    min-width: 30px;\n    border-radius: 3px;\n}\n\nQScrollBar::handle:horizontal:hover {\n    background: #879f79;\n}\n\nQScrollBar::add-line:horizontal,\nQScrollBar::sub-line:horizontal {\n    width: 0px;\n}\n\nQScrollBar::add-page:horizontal,\nQScrollBar::sub-page:horizontal,\nQScrollBar::add-page:vertical,\nQScrollBar::sub-page:vertical {\n    background: transparent;\n}\n'.replace("__ACORN_UI_FONT__", ("Helvetica Neue" if __import__("sys").platform == "darwin" else "Segoe UI")).replace("__ACORN_MONO_FONT__", ("Menlo" if __import__("sys").platform == "darwin" else "Consolas"))
 
 def now():
     return datetime.now().isoformat()
@@ -383,6 +91,13 @@ if "auto_title" not in {
     db.execute(
         "ALTER TABLE tickets ADD COLUMN auto_title "
         "INTEGER NOT NULL DEFAULT 0"
+    )
+
+if "emoji" not in {
+    row["name"] for row in db.execute("PRAGMA table_info(folders)")
+}:
+    db.execute(
+        "ALTER TABLE folders ADD COLUMN emoji TEXT NOT NULL DEFAULT ''"
     )
 
 db.commit()
@@ -502,7 +217,7 @@ class MarkdownSection(QTextBrowser):
 
         self.document().setDocumentMargin(2)
         self.document().setDefaultFont(
-            QFont("Segoe UI", 13)
+            QFont('__ACORN_UI_FONT__'.replace("__ACORN_UI_FONT__", ("Helvetica Neue" if __import__("sys").platform == "darwin" else "Segoe UI")).replace("__ACORN_MONO_FONT__", ("Menlo" if __import__("sys").platform == "darwin" else "Consolas")), 13)
         )
 
         self.document().documentLayout().documentSizeChanged.connect(
@@ -604,7 +319,7 @@ class CodeCard(QFrame):
             Qt.ScrollBarPolicy.ScrollBarAsNeeded
         )
 
-        font = QFont("Consolas", 10)
+        font = QFont('__ACORN_MONO_FONT__'.replace("__ACORN_UI_FONT__", ("Helvetica Neue" if __import__("sys").platform == "darwin" else "Segoe UI")).replace("__ACORN_MONO_FONT__", ("Menlo" if __import__("sys").platform == "darwin" else "Consolas")), 10)
         editor.setFont(font)
 
         line_height = editor.fontMetrics().lineSpacing()
@@ -1531,7 +1246,7 @@ class Acorn(QMainWindow):
         self.reader.setOpenExternalLinks(False)
         self.reader.setOpenLinks(False)
 
-        font = QFont("Segoe UI", 12)
+        font = QFont('__ACORN_UI_FONT__'.replace("__ACORN_UI_FONT__", ("Helvetica Neue" if __import__("sys").platform == "darwin" else "Segoe UI")).replace("__ACORN_MONO_FONT__", ("Menlo" if __import__("sys").platform == "darwin" else "Consolas")), 12)
         self.reader.document().setDefaultFont(font)
         self.reader.document().setDocumentMargin(14)
 
@@ -1684,9 +1399,34 @@ class Acorn(QMainWindow):
                     0, Qt.ItemDataRole.UserRole, ("folder", fid)
                 )
 
-                group.setIcon(
-                    0, tree_icon("folder")
-                )
+                emoji_row = db.execute(
+                    "SELECT emoji FROM folders WHERE id=?",
+                    (fid,)
+                ).fetchone()
+
+                emoji = emoji_row["emoji"] if emoji_row else ""
+
+                if emoji:
+                    from PySide6.QtGui import QPainter
+
+                    pixmap = QPixmap(64, 64)
+                    pixmap.fill(Qt.GlobalColor.transparent)
+
+                    painter = QPainter(pixmap)
+                    font = QFont()
+                    font.setPixelSize(46)
+                    painter.setFont(font)
+
+                    painter.drawText(
+                        pixmap.rect(),
+                        Qt.AlignmentFlag.AlignCenter,
+                        emoji
+                    )
+
+                    painter.end()
+                    group.setIcon(0, QIcon(pixmap))
+                else:
+                    group.setIcon(0, tree_icon("folder"))
 
                 group.setFlags(
                     (
@@ -1707,7 +1447,9 @@ class Acorn(QMainWindow):
                     selected_folder = group
 
                 for row in members:
-                    item = QTreeWidgetItem([row["title"]])
+                    item = QTreeWidgetItem([
+                        self.clean_ticket_title(row["title"])
+                    ])
 
                     item.setData(
                         0, Qt.ItemDataRole.UserRole,
@@ -1726,7 +1468,9 @@ class Acorn(QMainWindow):
                         & ~Qt.ItemFlag.ItemIsDropEnabled
                     )
 
-                    item.setToolTip(0, row["title"])
+                    item.setToolTip(
+                        0, self.clean_ticket_title(row["title"])
+                    )
                     group.addChild(item)
 
                     if row["id"] == self.current:
@@ -1843,7 +1587,9 @@ class Acorn(QMainWindow):
 
         completed = bool(row["trashed"])
 
-        self.title.setText(row["title"])
+        self.title.setText(
+            self.clean_ticket_title(row["title"])
+        )
         self.editor.setPlainText(row["body"])
 
         index = self.folder.findData(self.current_folder)
@@ -1937,6 +1683,24 @@ class Acorn(QMainWindow):
         self.update_auto_title()
         self.changed()
 
+    @staticmethod
+    def clean_ticket_title(title):
+        title = title.strip()
+
+        title = re.sub(
+            r"^(?:\\?#{1,6}\s*)+",
+            "",
+            title
+        )
+
+        title = re.sub(
+            r"\s+#+$",
+            "",
+            title
+        )
+
+        return title.strip() or "Untitled ticket"
+
     def derive_title(self):
         text = self.editor.toPlainText()
 
@@ -1951,7 +1715,7 @@ class Acorn(QMainWindow):
             match = re.match(r"^#{1,6}\s+(.+)$", line)
 
             if match:
-                candidate = match.group(1).strip()
+                candidate = self.clean_ticket_title(match.group(1))
                 candidate = re.sub(
                     r"\s+#+$", "", candidate
                 ).strip()
@@ -2505,7 +2269,7 @@ class Acorn(QMainWindow):
             fmt = QTextCharFormat()
             fmt.setBackground(QColor("#e4eadf"))
             fmt.setForeground(QColor("#40583b"))
-            fmt.setFontFamilies(["Consolas"])
+            fmt.setFontFamilies(['__ACORN_MONO_FONT__'.replace("__ACORN_UI_FONT__", ("Helvetica Neue" if __import__("sys").platform == "darwin" else "Segoe UI")).replace("__ACORN_MONO_FONT__", ("Menlo" if __import__("sys").platform == "darwin" else "Consolas"))])
             cursor.mergeCharFormat(fmt)
 
     def render_markdown_section(
@@ -3080,16 +2844,21 @@ class Acorn(QMainWindow):
         available = viewport.width()
         wide = self.reading_width_mode() == "wide"
 
-        minimum_margin = 40
-        maximum_reading_width = 1280
+        maximum_reading_width = 920
 
         if wide:
-            margin = minimum_margin
+            margin = 24
         else:
             margin = max(
-                minimum_margin,
+                40,
+                int(available * 0.09),
                 (available - maximum_reading_width) // 2
             )
+
+        margin = min(
+            margin,
+            max(12, (available - 280) // 2)
+        )
 
         current = self.preview_layout.contentsMargins()
 
@@ -3886,6 +3655,216 @@ class Acorn(QMainWindow):
         self.refresh()
         self.status.setText("Ticket moved")
 
+    def change_folder_emoji(self, fid):
+        from PySide6.QtWidgets import (
+            QGridLayout, QSizePolicy
+        )
+
+        row = db.execute(
+            "SELECT emoji FROM folders WHERE id=?",
+            (fid,)
+        ).fetchone()
+
+        current = row["emoji"] if row else ""
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("The Icon Almanac")
+        dialog.setWindowIcon(QIcon(asset("acorn")))
+        dialog.setMinimumWidth(470)
+        dialog.resize(510, 650)
+
+        outer = QVBoxLayout(dialog)
+        outer.setContentsMargins(22, 20, 22, 20)
+        outer.setSpacing(12)
+
+        heading = QLabel("The Icon Almanac")
+        heading.setObjectName("dialogHeading")
+        outer.addWidget(heading)
+
+        subtitle = QLabel(
+            "A little personality for every project."
+        )
+        subtitle.setObjectName("muted")
+        outer.addWidget(subtitle)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+
+        content = QWidget()
+        groups = QVBoxLayout(content)
+        groups.setContentsMargins(0, 4, 8, 4)
+        groups.setSpacing(12)
+
+        collections = [
+            ("Woodland",
+             "🌰 🍄 🪵 🌲 🌳 🍂 🍁 🌿 ☘️ 🪺 🪶 "
+             "🐿️ 🦔 🦊 🦌 🦉 🐇 🦝 🐻 🦡 🐭"),
+            ("Botanical",
+             "🌷 🌸 🌼 🌻 🪻 🪷 🌹 🥀 💐 🪴 "
+             "🌱 🍃 🌾 🌵"),
+            ("Cottage & kitchen",
+             "🏡 🛖 🧺 🕯️ 🫖 🍵 🥐 🍞 🧈 🍯 "
+             "🫙 🥧 🍓 🫐 🍒 🍎 🍐 🍑 🍋 🥨"),
+            ("Magic & sky",
+             "✨ 🌙 ⭐ 🌟 🪄 🔮 🧚 🦋 🌈 ☁️ "
+             "🌦️ ❄️ 🫧 🪽 🪐 ☀️ 🌛"),
+            ("Little workshop",
+             "📚 📖 📜 ✒️ 🖋️ 📝 🧵 🪡 🧶 🎨 "
+             "🗝️ 🧰 ⚙️ 💻 🖥️ 🐛 🐝 🐞 🔬"),
+            ("Little companions",
+             "🐈 🐈‍⬛ 🐕 🐑 🐐 🐄 🐓 🐣 🦆 "
+             "🦢 🐸 🐌 🦦 🐾 🦩 🐦"),
+            ("Treasures",
+             "💌 🎀 🪞 🪭 🪮 💎 🏺 🪶 🏮 "
+             "🎐 🪙 🧸 🎁 🧭 🕰️ 🪟"),
+        ]
+
+        field = QLineEdit(current)
+        field.setPlaceholderText("Or enter a custom emoji...")
+        field.setMaxLength(24)
+
+        preview = QLabel()
+        preview.setFixedSize(56, 56)
+        preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        emoji_font = (
+            "Apple Color Emoji"
+            if sys.platform == "darwin"
+            else "Segoe UI Emoji"
+        )
+
+        preview.setFont(QFont(emoji_font, 28))
+
+        preview.setStyleSheet(
+            "background: #e4eadf;"
+            "border: 1px solid #c5d4bc;"
+            "border-radius: 12px;"
+        )
+
+        buttons = []
+
+        def update_selection(text):
+            text = text.strip()
+
+            if text:
+                preview.setPixmap(QPixmap())
+                preview.setText(text)
+            else:
+                preview.setText("")
+                preview.setPixmap(
+                    QIcon(asset("folder")).pixmap(32, 32)
+                )
+
+            for button, emoji in buttons:
+                selected = emoji == text
+
+                button.setStyleSheet(
+                    "QPushButton {"
+                    "background: "
+                    + ("#c7d7be" if selected else "#fffdf8")
+                    + "; border: 1px solid "
+                    + ("#8ca383" if selected else "#dce3d5")
+                    + "; border-radius: 8px;"
+                    "padding: 0px;"
+                    "}"
+                    "QPushButton:hover {"
+                    "background: #dce8d3;"
+                    "border-color: #91a987;"
+                    "}"
+                )
+
+        for name, emojis in collections:
+            label = QLabel(name)
+            label.setStyleSheet(
+                "font-family: Georgia;"
+                "font-size: 16px;"
+                "font-weight: bold;"
+                "color: #526d4c;"
+            )
+            groups.addWidget(label)
+
+            grid = QGridLayout()
+            grid.setSpacing(5)
+
+            for index, emoji in enumerate(emojis.split()):
+                button = QPushButton(emoji)
+                button.setFont(QFont(emoji_font, 20))
+                button.setFixedSize(45, 45)
+                button.setToolTip(emoji)
+
+                button.setCursor(
+                    Qt.CursorShape.PointingHandCursor
+                )
+
+                button.setAutoDefault(False)
+
+                button.clicked.connect(
+                    lambda checked=False, e=emoji:
+                        field.setText(e)
+                )
+
+                buttons.append((button, emoji))
+                grid.addWidget(button, index // 8, index % 8)
+
+            groups.addLayout(grid)
+
+        groups.addStretch()
+        scroll.setWidget(content)
+        outer.addWidget(scroll, 1)
+
+        selection = QHBoxLayout()
+        selection.addWidget(preview)
+
+        field_column = QVBoxLayout()
+        field_column.addWidget(QLabel("Selected icon"))
+        field_column.addWidget(field)
+
+        selection.addLayout(field_column, 1)
+        outer.addLayout(selection)
+
+        field.textChanged.connect(update_selection)
+        update_selection(current)
+
+        actions = QHBoxLayout()
+
+        reset = QPushButton("Default folder")
+        reset.clicked.connect(lambda: field.clear())
+        actions.addWidget(reset)
+
+        actions.addStretch()
+
+        cancel = QPushButton("Cancel")
+        cancel.clicked.connect(dialog.reject)
+        actions.addWidget(cancel)
+
+        confirm = QPushButton("Use icon")
+        confirm.setProperty("primary", True)
+        confirm.clicked.connect(dialog.accept)
+        confirm.setDefault(True)
+        actions.addWidget(confirm)
+
+        outer.addLayout(actions)
+
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            with db:
+                db.execute(
+                    "UPDATE folders SET emoji=? WHERE id=?",
+                    (field.text().strip(), fid)
+                )
+
+            self.refresh()
+
+
+    def reset_folder_emoji(self, fid):
+        with db:
+            db.execute(
+                "UPDATE folders SET emoji='' WHERE id=?",
+                (fid,)
+            )
+
+        self.refresh()
+
     def context_menu(self, position):
         item = self.tree.itemAt(position)
         if item is None:
@@ -3899,6 +3878,18 @@ class Acorn(QMainWindow):
         menu = QMenu(self)
 
         if kind == "folder" and value is not None:
+            menu.addAction(
+                "Change folder icon...",
+                lambda: self.change_folder_emoji(value)
+            )
+
+            menu.addAction(
+                "Restore original icon",
+                lambda: self.reset_folder_emoji(value)
+            )
+
+            menu.addSeparator()
+
             menu.addAction(
                 "Rename folder",
                 lambda: self.rename_folder(value)
