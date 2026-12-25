@@ -1,6 +1,7 @@
 # Acorn
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-7C946B.svg)](LICENSE)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20Noncommercial-7C946B.svg)](LICENSE)
+
 
 ### A little stash for big ideas.
 
@@ -55,9 +56,14 @@ No public license has been granted.
 
 ## License
 
-Acorn is open-source software released under the [MIT License](LICENSE).
+Acorn is source-available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE).
 
-You are welcome to use, modify, distribute and build upon Acorn,
-including for commercial purposes, subject to the license terms.
+Personal and other permitted noncommercial use, modification,
+and redistribution are welcome, subject to the license terms.
 
-Third-party dependencies retain their respective licenses.
+Commercial use is not granted under this license.
+For separate commercial licensing permission, contact Nordkalla.
+
+Third-party dependencies, models and artwork retain their
+respective licenses.
