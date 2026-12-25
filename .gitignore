@@ -33,3 +33,6 @@ backups/
 __pycache__/
 .venv*/
 !/acorn_draft.py
+
+# Project license
+!/LICENSE

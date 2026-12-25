@@ -1,5 +1,7 @@
 # Acorn
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-7C946B.svg)](LICENSE)
+
 ### A little stash for big ideas.
 
 A native, offline-first development notebook by Nordkälla.
@@ -50,3 +52,12 @@ Developed by akta at Nordkälla.
 
 Original source code and artwork.
 No public license has been granted.
+
+## License
+
+Acorn is open-source software released under the [MIT License](LICENSE).
+
+You are welcome to use, modify, distribute and build upon Acorn,
+including for commercial purposes, subject to the license terms.
+
+Third-party dependencies retain their respective licenses.
