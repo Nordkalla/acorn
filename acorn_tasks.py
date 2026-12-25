@@ -5,7 +5,8 @@ import tempfile
 import uuid
 
 from PySide6.QtCore import (
-    Qt, QObject, QEvent, QTimer, QSize
+    Qt, QObject, QEvent, QTimer, QSize, QSettings, Signal,
+    QFileSystemWatcher
 )
 from PySide6.QtGui import QIcon, QKeySequence
 from PySide6.QtWidgets import (
@@ -14,12 +15,18 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QScrollArea,
     QWidget, QTextEdit, QPlainTextEdit,
     QAbstractSpinBox, QComboBox,
-    QKeySequenceEdit, QMessageBox
+    QKeySequenceEdit, QMessageBox, QSizeGrip, QMenu
 )
+
+
+import acorn_pocket_queue as pocket_queue
 
 
 ROOT = Path(__file__).resolve().parent
 TASK_FILE = ROOT / "acorn_tasks.json"
+
+# Pocket Acorn's capture queue; Acorn is its only consumer.
+POCKET_INBOX = ROOT / "pocket_inbox"
 
 STYLE = """
 QFrame#taskPanel {
@@ -160,6 +167,43 @@ def atomic_json(path, data):
             os.unlink(temporary)
 
 
+class DragHeader(QWidget):
+    def __init__(self, dialog):
+        super().__init__(dialog)
+        self.dialog = dialog
+        self.drag_offset = None
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.drag_offset = (
+                event.globalPosition().toPoint()
+                - self.dialog.frameGeometry().topLeft()
+            )
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if (
+            self.drag_offset is not None
+            and event.buttons() & Qt.MouseButton.LeftButton
+        ):
+            self.dialog.move(
+                event.globalPosition().toPoint()
+                - self.drag_offset
+            )
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self.drag_offset = None
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        super().mouseReleaseEvent(event)
+
+
 class TaskDialog(QDialog):
 
     def __init__(self, manager):
@@ -197,7 +241,9 @@ class TaskDialog(QDialog):
         )
 
     def heading(self, title, subtitle):
-        row = QHBoxLayout()
+        header = DragHeader(self)
+        row = QHBoxLayout(header)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(12)
 
         emblem = QLabel()
@@ -255,11 +301,23 @@ class TaskDialog(QDialog):
             Qt.AlignmentFlag.AlignTop
         )
 
-        self.layout.addLayout(row)
+        for label in (emblem, heading, caption):
+            label.setAttribute(
+                Qt.WidgetAttribute.WA_TransparentForMouseEvents
+            )
+
+        self.layout.addWidget(header)
 
 
 
-class ClickableTaskRow(QWidget):
+from acorn_task_drag import (
+    TaskDragHandle,
+    TaskDropMixin,
+    CategoryDropButton
+)
+
+
+class ClickableTaskRow(TaskDropMixin, QWidget):
 
     def __init__(self):
         super().__init__()
@@ -317,12 +375,34 @@ class LittleList(TaskDialog):
 
         self.collapsed_categories = set()
 
+        self.settings = QSettings(
+            "Acorn", "DevelopmentNotebook"
+        )
+
+        self.setMinimumSize(420, 320)
         self.resize(720, 560)
+        self.setWindowTitle("The little list")
 
         self.heading(
             "The little list",
             "Things to do, one acorn at a time."
         )
+
+        folder_toolbar = QHBoxLayout()
+
+        folder_caption = QLabel("Your folders")
+        folder_caption.setObjectName("taskCaption")
+
+        folder_toolbar.addWidget(folder_caption, 1)
+
+        new_folder = QPushButton("+ Folder")
+        new_folder.setToolTip(
+            "Create an independent or linked folder"
+        )
+        new_folder.clicked.connect(self.create_folder)
+
+        folder_toolbar.addWidget(new_folder)
+        self.layout.addLayout(folder_toolbar)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -355,11 +435,11 @@ class LittleList(TaskDialog):
         self.category_entry = QComboBox()
         self.category_entry.setEditable(True)
         self.category_entry.setMinimumWidth(130)
-        self.category_entry.setMaximumWidth(190)
+        self.category_entry.setMaximumWidth(260)
 
         self.category_entry.addItem("")
         self.category_entry.lineEdit().setPlaceholderText(
-            "Category (optional)"
+            "Project / category"
         )
 
         self.category_entry.setToolTip(
@@ -379,17 +459,154 @@ class LittleList(TaskDialog):
 
         footer.addWidget(self.count, 1)
 
+        copy_button = QPushButton("Copy list")
+        copy_button.setToolTip(
+            "Copy tasks as Markdown or plain text"
+        )
+
+        copy_menu = QMenu(copy_button)
+
+        for label, markdown, incomplete in (
+            ("Markdown checklist", True, False),
+            ("Plain text", False, False),
+            ("Incomplete tasks as Markdown", True, True),
+            ("Incomplete tasks as plain text", False, True),
+        ):
+            copy_menu.addAction(
+                label,
+                lambda checked=False, m=markdown, i=incomplete:
+                    self.copy_list(m, i)
+            )
+
+        copy_button.setMenu(copy_menu)
+        footer.addWidget(copy_button)
+
         done = QPushButton("Done")
         done.setObjectName("primary")
         done.clicked.connect(self.accept)
 
         footer.addWidget(done)
 
+        grip = QSizeGrip(self)
+        grip.setToolTip("Drag to resize the Little List")
+        footer.addWidget(
+            grip, 0, Qt.AlignmentFlag.AlignBottom
+        )
+
         self.layout.addLayout(footer)
 
         self.refresh()
+        self.disable_default_buttons()
+
+    def disable_default_buttons(self):
+        for button in self.findChildren(QPushButton):
+            button.setAutoDefault(False)
+            button.setDefault(False)
+
+    def keyPressEvent(self, event):
+        if event.key() in (
+            Qt.Key.Key_Return, Qt.Key.Key_Enter
+        ):
+            if self.entry.hasFocus():
+                self.add_task()
+            event.accept()
+            return
+
+        super().keyPressEvent(event)
+
+    def copy_list(self, markdown=True, incomplete=False):
+        groups = {}
+
+        for task in self.manager.tasks:
+            if incomplete and task["done"]:
+                continue
+
+            category = str(
+                task.get("category") or ""
+            ).strip()
+
+            groups.setdefault(category, []).append(task)
+
+        lines = []
+
+        if markdown:
+            lines.extend(["# The Little List", ""])
+        else:
+            lines.extend(["The Little List", ""])
+
+        for category in sorted(
+            groups, key=lambda c: (bool(c), c.casefold())
+        ):
+            name = category or "Inbox"
+
+            lines.append(
+                "## " + name if markdown else name
+            )
+            lines.append("")
+
+            for task in groups[category]:
+                if markdown:
+                    prefix = (
+                        "- [x] " if task["done"]
+                        else "- [ ] "
+                    )
+                else:
+                    prefix = (
+                        "✓ " if task["done"]
+                        else "• "
+                    )
+
+                text = task["text"].replace(
+                    chr(10), chr(10) + "  "
+                )
+
+                lines.append(prefix + text)
+
+            lines.append("")
+
+        QApplication.clipboard().setText(
+            chr(10).join(lines).rstrip()
+        )
+
+    def restore_window_geometry(self):
+        geometry = self.settings.value(
+            "little_list_geometry"
+        )
+
+        if geometry is None:
+            self.center()
+            return
+
+        if not self.restoreGeometry(geometry):
+            self.center()
+            return
+
+        screens = QApplication.screens()
+        frame = self.frameGeometry()
+
+        visible = any(
+            screen.availableGeometry()
+            .intersected(frame).width() >= 100
+            and screen.availableGeometry()
+            .intersected(frame).height() >= 80
+            for screen in screens
+        )
+
+        if not visible:
+            self.center()
+
+    def save_window_geometry(self):
+        self.settings.setValue(
+            "little_list_geometry",
+            self.saveGeometry()
+        )
+        self.settings.sync()
 
     def refresh(self):
+        scroll_position = (
+            self.scroll.verticalScrollBar().value()
+        )
+
         while self.rows.count():
             item = self.rows.takeAt(0)
 
@@ -421,16 +638,18 @@ class LittleList(TaskDialog):
             category = str(task.get("category") or "").strip()
             categories.setdefault(category, []).append(task)
 
+        categories.setdefault("", [])
+
+        for name in self.manager.category_names():
+            categories.setdefault(name, [])
+
         selected_category = self.category_entry.currentText()
 
         self.category_entry.blockSignals(True)
         self.category_entry.clear()
         self.category_entry.addItem("")
         self.category_entry.addItems(
-            sorted(
-                (c for c in categories if c),
-                key=str.casefold
-            )
+            self.manager.category_names()
         )
         self.category_entry.setEditText(selected_category)
         self.category_entry.blockSignals(False)
@@ -451,10 +670,12 @@ class LittleList(TaskDialog):
                 not task["done"] for task in members
             )
 
-            heading = QPushButton(
+            heading = CategoryDropButton(
                 ("▸ " if collapsed else "▾ ")
                 + (category or "Inbox")
-                + f"  ({remaining}/{len(members)})"
+                + f"  ({remaining}/{len(members)})",
+                category,
+                self.move_task_by_drag
             )
 
             heading.setStyleSheet(
@@ -477,7 +698,48 @@ class LittleList(TaskDialog):
                     self.toggle_category(c)
             )
 
-            grouped.append(("heading", heading))
+            if category:
+                linked = (
+                    self.manager.project_for_category(
+                        category
+                    ) is not None
+                )
+
+                wrapper = QWidget()
+                header_row = QHBoxLayout(wrapper)
+                header_row.setContentsMargins(0, 0, 0, 0)
+                header_row.setSpacing(4)
+
+                header_row.addWidget(heading, 1)
+
+                indicator = QLabel(
+                    "↔" if linked else "○"
+                )
+                indicator.setToolTip(
+                    "Linked to notebook"
+                    if linked else "Little List only"
+                )
+
+                indicator.setStyleSheet(
+                    "color: #71896a; font-size: 17px;"
+                )
+
+                header_row.addWidget(indicator)
+
+                options = QPushButton("⋯")
+                options.setFixedSize(30, 30)
+                options.setToolTip("Folder options")
+
+                options.clicked.connect(
+                    lambda checked=False, c=category, b=options:
+                        self.folder_menu(c, b)
+                )
+
+                header_row.addWidget(options)
+                grouped.append(("heading", wrapper))
+
+            else:
+                grouped.append(("heading", heading))
 
             if not collapsed:
                 grouped.extend(
@@ -491,6 +753,12 @@ class LittleList(TaskDialog):
 
             task = value
             row = ClickableTaskRow()
+
+            row.configure_drop(
+                self.move_task_by_drag,
+                str(task.get("category") or "").strip(),
+                task["id"]
+            )
 
             row.setContextMenuPolicy(
                 Qt.ContextMenuPolicy.CustomContextMenu
@@ -542,6 +810,13 @@ class LittleList(TaskDialog):
                     )
             )
 
+            handle = TaskDragHandle(task["id"])
+
+            layout.addWidget(
+                handle, 0,
+                Qt.AlignmentFlag.AlignTop
+            )
+
             layout.addWidget(
                 check, 0,
                 Qt.AlignmentFlag.AlignTop
@@ -584,6 +859,374 @@ class LittleList(TaskDialog):
 
         self.rows.addStretch(1)
         self.update_count()
+        self.disable_default_buttons()
+
+        QTimer.singleShot(
+            0,
+            lambda: self.scroll.verticalScrollBar().setValue(
+                scroll_position
+            )
+        )
+
+    def create_folder(self):
+        from acorn_folders import FolderDialog
+
+        if self.manager.storage_error:
+            self.manager.warn(self.manager.storage_error)
+            return
+
+        dialog = FolderDialog(self)
+
+        if not dialog.exec():
+            return
+
+        name = dialog.name.text().strip()
+        store = self.manager.folders
+
+        if store.find(name) is not None:
+            QMessageBox.warning(
+                self, "Folder exists",
+                "A folder with that name already exists."
+            )
+            return
+
+        try:
+            ident = None
+
+            if dialog.linked.isChecked():
+                ident = self.manager.owner.ensure_task_project(
+                    name
+                )
+
+                if store.name_for_project(ident):
+                    QMessageBox.warning(
+                        self, "Already linked",
+                        "That notebook project already has "
+                        "a linked Little List folder."
+                    )
+                    return
+
+            store.records[name] = {
+                "project_id": ident
+            }
+
+            store.save()
+
+        except Exception as exc:
+            store.records.pop(name, None)
+            self.manager.warn(str(exc))
+            return
+
+        self.manager.sync_projects()
+        self.manager.owner.refresh()
+        self.refresh()
+        self.category_entry.setEditText(name)
+        self.entry.setFocus()
+
+    def folder_menu(self, category, button):
+        if self.manager.storage_error:
+            self.manager.warn(self.manager.storage_error)
+            return
+
+        menu = QMenu(self)
+
+        linked = (
+            self.manager.project_for_category(category)
+            is not None
+        )
+
+        menu.addAction(
+            "Rename folder...",
+            lambda: self.rename_ll_folder(category)
+        )
+
+        menu.addAction(
+            "Unlink from notebook"
+            if linked else "Link to notebook...",
+            lambda: self.toggle_folder_link(category)
+        )
+
+        menu.addSeparator()
+
+        menu.addAction(
+            "Delete Little List folder...",
+            lambda: self.delete_ll_folder(category)
+        )
+
+        menu.exec(
+            button.mapToGlobal(
+                button.rect().bottomLeft()
+            )
+        )
+
+    def apply_folder_change(self, records, updated):
+        store = self.manager.folders
+
+        previous = {
+            name: dict(record)
+            for name, record in store.records.items()
+        }
+
+        try:
+            store.records = records
+            store.save()
+
+            if not self.manager.commit(updated):
+                raise RuntimeError(
+                    "Task changes could not be saved."
+                )
+
+        except Exception as exc:
+            store.records = previous
+
+            try:
+                store.save()
+            except Exception as rollback_error:
+                self.manager.storage_error = str(
+                    rollback_error
+                )
+
+            self.manager.warn(str(exc))
+            return False
+
+        self.manager.owner.refresh()
+        self.refresh()
+
+        return True
+
+    def rename_ll_folder(self, category):
+        from PySide6.QtWidgets import QInputDialog
+
+        name, accepted = QInputDialog.getText(
+            self,
+            "Rename Little List folder",
+            "Folder name:",
+            text=category
+        )
+
+        name = name.strip()
+
+        if not accepted or not name or name == category:
+            return
+
+        store = self.manager.folders
+        existing = store.find(name)
+
+        if existing is not None and existing != category:
+            QMessageBox.warning(
+                self, "Folder exists",
+                "Choose a different folder name."
+            )
+            return
+
+        records = {
+            key: dict(record)
+            for key, record in store.records.items()
+        }
+
+        records[name] = records.pop(
+            category, {"project_id": None}
+        )
+
+        updated = [
+            dict(task, category=name)
+            if task.get("category") == category
+            else dict(task)
+            for task in self.manager.tasks
+        ]
+
+        if self.apply_folder_change(records, updated):
+            if category in self.collapsed_categories:
+                self.collapsed_categories.discard(category)
+                self.collapsed_categories.add(name)
+
+            self.category_entry.setEditText(name)
+            self.refresh()
+
+    def toggle_folder_link(self, category):
+        from PySide6.QtWidgets import QInputDialog
+
+        store = self.manager.folders
+
+        records = {
+            key: dict(record)
+            for key, record in store.records.items()
+        }
+
+        ident = store.project_id(category)
+
+        if ident is not None:
+            records[category]["project_id"] = None
+
+        else:
+            projects = self.manager.projects()
+
+            choices = [
+                (fid, name)
+                for fid, name in projects.items()
+                if not store.name_for_project(fid)
+            ]
+
+            labels = [
+                "Create or use project: " + category
+            ] + [
+                name for fid, name in choices
+            ]
+
+            selected, accepted = QInputDialog.getItem(
+                self,
+                "Link folder",
+                "Notebook project:",
+                labels,
+                0,
+                False
+            )
+
+            if not accepted:
+                return
+
+            try:
+                index = labels.index(selected)
+
+                if index == 0:
+                    ident = (
+                        self.manager.owner.ensure_task_project(
+                            category
+                        )
+                    )
+                else:
+                    ident = choices[index - 1][0]
+
+            except Exception as exc:
+                self.manager.warn(str(exc))
+                return
+
+            existing = store.name_for_project(ident)
+
+            if existing and existing != category:
+                QMessageBox.warning(
+                    self, "Already linked",
+                    "This project already has a linked folder."
+                )
+                return
+
+            records[category]["project_id"] = ident
+
+        self.apply_folder_change(
+            records,
+            [dict(task) for task in self.manager.tasks]
+        )
+
+    def delete_ll_folder(self, category):
+        answer = QMessageBox.question(
+            self,
+            "Remove Little List folder?",
+            f"Remove {category}?" + chr(10) * 2 +
+            "Its tasks will move to Inbox. "
+            "Notebook tickets will not be deleted.",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel
+        )
+
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        store = self.manager.folders
+
+        records = {
+            key: dict(record)
+            for key, record in store.records.items()
+        }
+
+        records.pop(category, None)
+
+        updated = [
+            dict(task, category="", project_id=None)
+            if task.get("category") == category
+            else dict(task)
+            for task in self.manager.tasks
+        ]
+
+        if self.apply_folder_change(records, updated):
+            self.collapsed_categories.discard(category)
+            self.category_entry.setEditText("")
+
+    def move_task_by_drag(
+        self, ident, category, target=None, before=False
+    ):
+        category = str(category or "").strip()
+
+        original = next(
+            (
+                task for task in self.manager.tasks
+                if task["id"] == ident
+            ),
+            None
+        )
+
+        if original is None or ident == target:
+            return
+
+        tasks = [
+            dict(task)
+            for task in self.manager.tasks
+            if task["id"] != ident
+        ]
+
+        moved = dict(original)
+
+        if target is not None:
+            target_index = next(
+                (
+                    index
+                    for index, task in enumerate(tasks)
+                    if task["id"] == target
+                ),
+                None
+            )
+
+            if target_index is None:
+                return
+
+            # Use the destination's current category,
+            # rather than a potentially stale UI value.
+            category = str(
+                tasks[target_index].get("category") or ""
+            ).strip()
+
+            insertion = (
+                target_index
+                if before else target_index + 1
+            )
+
+        else:
+            # Category heading: append after its last task.
+            indices = [
+                index
+                for index, task in enumerate(tasks)
+                if str(
+                    task.get("category") or ""
+                ).strip() == category
+            ]
+
+            insertion = (
+                indices[-1] + 1
+                if indices else len(tasks)
+            )
+
+        moved["category"] = category
+        moved["project_id"] = (
+            self.manager.project_for_category(category)
+        )
+
+        tasks.insert(insertion, moved)
+
+        if tasks == self.manager.tasks:
+            return
+
+        if self.manager.commit(tasks):
+            self.update_count()
 
     def toggle_category(self, category):
         if category in self.collapsed_categories:
@@ -594,6 +1237,13 @@ class LittleList(TaskDialog):
         self.refresh()
 
     def update_task(self, ident, **changes):
+        if "category" in changes:
+            changes["project_id"] = (
+                self.manager.project_for_category(
+                    changes["category"]
+                )
+            )
+
         updated = [
             dict(task, **changes)
             if task["id"] == ident else dict(task)
@@ -636,13 +1286,7 @@ class LittleList(TaskDialog):
             )
         )
 
-        names = sorted(
-            {
-                str(t.get("category") or "").strip()
-                for t in self.manager.tasks
-            } - {""},
-            key=str.casefold
-        )
+        names = self.manager.category_names()
 
         for name in names:
             categories.addAction(
@@ -767,6 +1411,8 @@ class LittleList(TaskDialog):
             self.entry.setFocus()
 
     def done(self, result):
+        self.save_window_geometry()
+
         if self.manager.clear_completed():
             super().done(result)
 
@@ -777,6 +1423,9 @@ class QuickCapture(TaskDialog):
         super().__init__(manager)
 
         self.setFixedWidth(510)
+        self.capture_category = (
+            manager.current_project_category()
+        )
 
         self.heading(
             "Quick capture",
@@ -794,8 +1443,12 @@ class QuickCapture(TaskDialog):
 
         self.layout.addWidget(self.entry)
 
+        destination = (
+            self.capture_category or "Inbox"
+        )
+
         hint = QLabel(
-            "Enter to add   ·   Esc to dismiss"
+            f"Adding to: {destination} · Enter to add · Esc to dismiss"
         )
         hint.setObjectName("taskCaption")
 
@@ -804,11 +1457,112 @@ class QuickCapture(TaskDialog):
         self.adjustSize()
 
     def submit(self):
-        if self.manager.add(self.entry.text()):
+        if self.manager.add(
+            self.entry.text(),
+            category=self.capture_category
+        ):
             self.accept()
 
 
 class AcornTasks(QObject):
+    tasks_changed = Signal()
+
+    def projects(self):
+        return self.owner.task_projects()
+
+    def category_names(self):
+        names = {
+            str(task.get("category") or "").strip()
+            for task in self.tasks
+        }
+
+        if self.folders is not None:
+            names.update(self.folders.names())
+
+        names.discard("")
+        return sorted(names, key=str.casefold)
+
+    def project_for_category(self, category):
+        if self.folders is None:
+            return None
+
+        return self.folders.project_id(category)
+
+    def normalize_task(self, task):
+        result = dict(task)
+
+        category = str(
+            result.get("category") or ""
+        ).strip()
+
+        if self.folders is not None and category:
+            category = (
+                self.folders.find(category) or category
+            )
+
+        result["category"] = category
+        result["project_id"] = (
+            self.project_for_category(category)
+        )
+
+        return result
+
+    def sync_projects(self):
+        if self.storage_error:
+            return False
+
+        try:
+            self.folders.reconcile()
+        except Exception as exc:
+            self.warn(str(exc))
+            return False
+
+        updated = [
+            self.normalize_task(task)
+            for task in self.tasks
+        ]
+
+        if updated != self.tasks:
+            if not self.commit(updated):
+                return False
+        else:
+            self.tasks_changed.emit()
+
+        if self.list_dialog is not None:
+            self.list_dialog.refresh()
+
+        return True
+
+    def current_project_category(self):
+        if (
+            getattr(self.owner, "trash", False)
+            or self.folders is None
+        ):
+            return ""
+
+        ident = getattr(
+            self.owner, "current_folder", None
+        )
+
+        return self.folders.name_for_project(ident)
+
+    def project_tasks(self, project_id):
+        if project_id is None:
+            return [
+                task for task in self.tasks
+                if not task.get("category")
+                and task.get("project_id") is None
+            ]
+
+        return [
+            task for task in self.tasks
+            if task.get("project_id") == project_id
+        ]
+
+    def remaining_count(self):
+        return sum(
+            not task["done"] for task in self.tasks
+        )
 
     def __init__(self, owner):
         super().__init__(owner)
@@ -821,9 +1575,146 @@ class AcornTasks(QObject):
 
         self.load()
 
+        from acorn_folders import FolderStore
+
+        self.folders = None
+
+        if not self.storage_error:
+            try:
+                self.folders = FolderStore(
+                    self,
+                    ROOT / "acorn_folders.json",
+                    atomic_json
+                )
+            except Exception as exc:
+                self.storage_error = (
+                    "Folder metadata could not be loaded: "
+                    + str(exc)
+                )
+
+        self.sync_projects()
+
+        self.setup_pocket_sync()
+
         QApplication.instance().installEventFilter(
             self
         )
+
+    # Pocket Acorn ----------------------------------------------------
+
+    def setup_pocket_sync(self):
+        """Merge Pocket Acorn captures now, and whenever more arrive."""
+
+        self.pocket_merging = False
+        self.pocket_failed = False
+        self.pocket_failed_ids = set()
+
+        self.pocket_debounce = QTimer(self)
+        self.pocket_debounce.setSingleShot(True)
+        self.pocket_debounce.setInterval(150)
+        self.pocket_debounce.timeout.connect(
+            self.merge_pocket_captures
+        )
+
+        self.pocket_watcher = QFileSystemWatcher(self)
+
+        try:
+            pocket_queue.ensure_inbox(POCKET_INBOX)
+            self.pocket_watcher.addPath(str(POCKET_INBOX))
+        except OSError:
+            pass  # The poll below still notices captures.
+
+        self.pocket_watcher.directoryChanged.connect(
+            self.pocket_inbox_changed
+        )
+
+        # A safety net in case a file system event goes missing.
+        self.pocket_poll = QTimer(self)
+        self.pocket_poll.setInterval(4000)
+        self.pocket_poll.timeout.connect(self.poll_pocket_inbox)
+        self.pocket_poll.start()
+
+        QTimer.singleShot(0, self.merge_pocket_captures)
+
+    def pocket_inbox_changed(self, *_):
+        if self.pocket_failed:
+            # Only a genuinely new capture is a reason to retry; the
+            # captures released by the failed attempt are not.
+            try:
+                fresh = (
+                    pocket_queue.pending_ids(POCKET_INBOX)
+                    - self.pocket_failed_ids
+                )
+            except OSError:
+                return
+
+            if not fresh:
+                return
+
+            self.pocket_failed = False
+
+        self.pocket_debounce.start()
+
+    def poll_pocket_inbox(self):
+        if self.pocket_failed or self.pocket_merging:
+            return
+
+        if not self.pocket_watcher.directories():
+            try:
+                pocket_queue.ensure_inbox(POCKET_INBOX)
+                self.pocket_watcher.addPath(str(POCKET_INBOX))
+            except OSError:
+                pass
+
+        try:
+            pending = pocket_queue.has_pending(POCKET_INBOX)
+        except OSError:
+            return
+
+        if pending:
+            self.merge_pocket_captures()
+
+    def merge_pocket_captures(self):
+        """Combine queued captures into the Little List.
+
+        Captures are claimed atomically, committed through the normal
+        commit path, and only removed from the queue once saved. If
+        saving fails they go back to the queue untouched.
+        """
+
+        if self.pocket_merging or self.storage_error:
+            return False
+
+        self.pocket_merging = True
+
+        try:
+            try:
+                claims = pocket_queue.claim(POCKET_INBOX)
+            except OSError:
+                return False
+
+            if not claims:
+                return False
+
+            merged, added = pocket_queue.merge(self.tasks, claims)
+
+            if added and not self.commit(merged):
+                for item in claims:
+                    item.release()
+
+                self.pocket_failed = True
+                self.pocket_failed_ids = {
+                    item.ident for item in claims
+                }
+                return False
+
+            for item in claims:
+                item.acknowledge()
+
+            return bool(added)
+
+        finally:
+            self.pocket_merging = False
 
     def load(self):
         if not TASK_FILE.exists():
@@ -873,6 +1764,24 @@ class AcornTasks(QObject):
             return False
 
         try:
+            for task in tasks:
+                category = str(
+                    task.get("category") or ""
+                ).strip()
+
+                if category:
+                    self.folders.ensure(category)
+
+        except Exception as exc:
+            self.warn(str(exc))
+            return False
+
+        tasks = [
+            self.normalize_task(task)
+            for task in tasks
+        ]
+
+        try:
             atomic_json(TASK_FILE, tasks)
         except OSError as exc:
             self.warn(
@@ -882,7 +1791,18 @@ class AcornTasks(QObject):
             return False
 
         self.tasks = tasks
+        self.tasks_changed.emit()
+
+        if self.list_dialog is not None:
+            QTimer.singleShot(
+                0, self.refresh_open_list
+            )
+
         return True
+
+    def refresh_open_list(self):
+        if self.list_dialog is not None:
+            self.list_dialog.refresh()
 
     def add(self, text, category=""):
         text = text.strip()
@@ -894,7 +1814,10 @@ class AcornTasks(QObject):
             "id": uuid.uuid4().hex,
             "text": text,
             "done": False,
-            "category": category.strip()
+            "category": category.strip(),
+            "project_id": self.project_for_category(
+                category
+            )
         }]
 
         if not self.commit(updated):
@@ -938,16 +1861,21 @@ class AcornTasks(QObject):
         dialog = LittleList(self)
         self.list_dialog = dialog
 
+        dialog.category_entry.setEditText(
+            self.current_project_category()
+        )
+
         def finished(*_):
             self.list_dialog = None
             dialog.deleteLater()
 
         dialog.finished.connect(finished)
 
-        dialog.center()
+        dialog.restore_window_geometry()
         dialog.show()
         dialog.raise_()
         dialog.activateWindow()
+        dialog.entry.setFocus()
 
     def quick_capture(self):
         if self.storage_error:

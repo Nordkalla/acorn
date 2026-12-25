@@ -39,3 +39,37 @@ __pycache__/
 
 # Official macOS launcher
 !/launch-mac.sh
+
+
+# Acorn feature modules
+!/acorn_dashboard.py
+!/acorn_project_tasks.py
+!/acorn_task_drag.py
+!/acorn_folders.py
+
+# Private Little List metadata
+/acorn_folders.json
+/acorn_tasks.json
+
+# Forage search engine
+!/acorn_search.py
+!/acorn_embeddings.py
+!/acorn_search_test.py
+!/acorn_search_ui.py
+
+# Private, disposable search index
+/acorn_search.db*
+/acorn_search_settings.json
+
+# Forage discovery features
+!/acorn_search_related.py
+
+# Pocket Acorn quick capture
+!/acorn_pocket.py
+!/acorn_pocket_queue.py
+!/acorn_pocket_platform.py
+!/acorn_pocket_test.py
+!/launch-pocket-mac.sh
+
+# Private Pocket Acorn capture queue
+/pocket_inbox/

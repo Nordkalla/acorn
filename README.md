@@ -41,10 +41,36 @@ From WSL, an installed copy can also be launched using:
 
     ./launch.sh
 
+## Pocket Acorn
+
+Pocket Acorn captures a little thought from anywhere, even while
+Acorn is closed. Press the shortcut, type, and press Enter: the
+thought joins the Little List inbox and your previous window
+returns to the front. Escape dismisses without saving.
+
+| Platform | Default shortcut |
+|----------|------------------|
+| macOS    | Cmd + Shift + Space |
+| Windows  | Alt + Shift + Space |
+
+Acorn starts Pocket Acorn automatically, and Pocket Acorn starts at
+login (a LaunchAgent on macOS, a Run entry on Windows). Change the
+shortcut or the login setting in Acorn's Field Manual, or press
+Cmd/Ctrl+, in the Pocket window. Cmd/Ctrl+Q there stops it.
+
+Pocket Acorn never edits the task list directly. Each capture is
+written atomically to `pocket_inbox/`, and Acorn merges it into the
+Little List, immediately when open and otherwise at next launch.
+It needs no Accessibility or Input Monitoring permission.
+
+    ./launch-pocket-mac.sh          # start in the background
+    ./launch-pocket-mac.sh --quit   # stop
+
 ## Privacy
 
 Acorn stores its notebook and tasks locally.
-Personal databases, task lists, exported Markdown libraries,
+Personal databases, task lists, Pocket Acorn captures,
+exported Markdown libraries,
 backups and virtual environments are excluded from this repository.
 
 ## Development

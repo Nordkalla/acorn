@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 96 96">
+  <g stroke="#66513b" stroke-width="2.3"
+     stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- Fluffy curled tail -->
+    <path d="M36 77
+      C15 83 5 65 9 45
+      C12 25 27 12 40 18
+      C54 25 46 43 34 43
+      C23 43 21 32 28 28
+      C13 37 19 57 34 57 Z"
+      fill="#ae8057"/>
+
+    <path d="M18 54 C11 36 26 21 36 25"
+      fill="none" stroke="#d6ad80"/>
+
+    <!-- Body -->
+    <ellipse cx="39" cy="65" rx="17" ry="20"
+      fill="#b98b60"/>
+
+    <ellipse cx="47" cy="68" rx="10" ry="15"
+      fill="#e6cda6" stroke="none"/>
+
+    <!-- Ears -->
+    <path d="M33 36 Q25 13 37 19
+      Q46 24 43 37 Z" fill="#b98b60"/>
+
+    <path d="M44 33 Q43 12 53 19
+      Q60 26 54 37 Z" fill="#b98b60"/>
+
+    <path d="M36 30 L34 23 L40 32"
+      fill="#e3b5a0" stroke="none"/>
+
+    <!-- Head and muzzle -->
+    <path d="M29 43
+      C29 28 49 26 58 37
+      Q63 42 65 48
+      Q61 58 46 59
+      Q29 57 29 43 Z"
+      fill="#bd9065"/>
+
+    <ellipse cx="55" cy="49" rx="9" ry="7"
+      fill="#f0d9b4" stroke="none"/>
+
+    <!-- Hungry little eye -->
+    <ellipse cx="50" cy="40" rx="5" ry="6"
+      fill="#40372d" stroke="none"/>
+
+    <circle cx="52" cy="38" r="1.7"
+      fill="#fffdf7" stroke="none"/>
+
+    <ellipse cx="64" cy="47" rx="3" ry="2.5"
+      fill="#40372d" stroke="none"/>
+
+    <path d="M59 53 Q63 55 65 51"
+      fill="none"/>
+
+    <!-- Feet -->
+    <ellipse cx="42" cy="83" rx="12" ry="4"
+      fill="#a77750"/>
+
+    <!-- Delicious ticket -->
+    <g transform="rotate(10 75 66)">
+      <path d="M61 48 H83 L90 55 V85 H61 Z"
+        fill="#fff9e8" stroke="#819b73"/>
+
+      <path d="M83 48 V55 H90"
+        fill="#d5e2cc" stroke="#819b73"/>
+
+      <!-- Acorn emblem -->
+      <path d="M68 65
+        Q68 76 75 78
+        Q82 76 82 65 Z"
+        fill="#bd9065" stroke-width="1.4"/>
+
+      <path d="M67 65
+        Q66 58 75 58
+        Q84 58 83 65 Z"
+        fill="#819b73" stroke-width="1.4"/>
+
+      <path d="M75 58 Q74 54 78 53"
+        fill="none" stroke-width="1.4"/>
+    </g>
+
+    <!-- Reaching paws -->
+    <path d="M47 62 Q55 57 63 63
+      Q67 67 61 69 L50 68"
+      fill="#b98b60"/>
+
+    <path d="M47 73 Q55 68 63 74
+      Q66 78 60 79 L49 78"
+      fill="#b98b60"/>
+
+    <!-- Anticipation sparkles -->
+    <g stroke="#819b73" stroke-width="2">
+      <path d="M74 31 V41 M69 36 H79"/>
+      <path d="M85 22 V28 M82 25 H88"/>
+    </g>
+  </g>
+</svg>

@@ -14,6 +14,11 @@ from PySide6.QtWidgets import (
     QInputDialog, QMessageBox, QMenu, QStyle
 )
 
+from acorn_pocket_platform import (
+    DEFAULT_SHORTCUT as POCKET_DEFAULT_SHORTCUT,
+    LOGIN_KEY as POCKET_LOGIN_KEY
+)
+
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"
 
@@ -201,10 +206,97 @@ class AcornDialog(QDialog):
 
 
 class MarkdownSection(QTextBrowser):
+    def mouseMoveEvent(self, event):
+        from PySide6.QtGui import QTextBlockFormat
+
+        super().mouseMoveEvent(event)
+
+        point = event.position().toPoint()
+        cursor = self.cursorForPosition(point)
+        block = cursor.block()
+        marker = block.blockFormat().marker()
+
+        mapping = getattr(self, "_task_mapping", {})
+
+        if (
+            marker in (
+                QTextBlockFormat.MarkerType.Checked,
+                QTextBlockFormat.MarkerType.Unchecked
+            )
+            and block.blockNumber() in mapping
+        ):
+            rect = self.cursorRect(QTextCursor(block))
+
+            if (
+                rect.left() - 36 <= point.x() <= rect.left() + 5
+                and rect.top() <= point.y() <= rect.bottom()
+            ):
+                self.viewport().setCursor(
+                    Qt.CursorShape.PointingHandCursor
+                )
+                self.viewport().setToolTip(
+                    "Mark incomplete"
+                    if marker == QTextBlockFormat.MarkerType.Checked
+                    else "Mark complete"
+                )
+                return
+
+        self.viewport().setToolTip("")
+
+        self.viewport().setCursor(
+            Qt.CursorShape.PointingHandCursor
+            if self.anchorAt(point)
+            else Qt.CursorShape.IBeamCursor
+        )
+
+    def mouseReleaseEvent(self, event):
+        from PySide6.QtGui import QTextBlockFormat
+
+        if event.button() == Qt.MouseButton.LeftButton:
+            cursor = self.cursorForPosition(
+                event.position().toPoint()
+            )
+            block = cursor.block()
+
+            marker = block.blockFormat().marker()
+
+            if marker in (
+                QTextBlockFormat.MarkerType.Checked,
+                QTextBlockFormat.MarkerType.Unchecked
+            ):
+                start = QTextCursor(block)
+                rect = self.cursorRect(start)
+                x = event.position().x()
+
+                # Restrict activation to the checkbox area.
+                if rect.left() - 36 <= x <= rect.left() + 5:
+                    callback = getattr(
+                        self, "_task_callback", None
+                    )
+                    mapping = getattr(
+                        self, "_task_mapping", {}
+                    )
+                    offset = mapping.get(block.blockNumber())
+
+                    if callback is not None and offset is not None:
+                        event.accept()
+
+                        QTimer.singleShot(
+                            0,
+                            lambda cb=callback, pos=offset:
+                                cb(pos)
+                        )
+                        return
+
+        super().mouseReleaseEvent(event)
+
     def __init__(self, parent=None):
         super().__init__(parent)
 
         self.setObjectName("markdownSection")
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
+
         self.setOpenExternalLinks(False)
         self.setOpenLinks(False)
 
@@ -637,6 +729,17 @@ class Acorn(QMainWindow):
         self.refresh()
         self.select_first()
 
+        # Pocket Acorn is always on: start it if it is not running.
+        QTimer.singleShot(1500, self.start_pocket)
+
+    def start_pocket(self):
+        try:
+            import acorn_pocket
+            acorn_pocket.ensure_running()
+        except Exception as exc:
+            print("Pocket Acorn could not be started:", exc,
+                  file=sys.stderr)
+
     def button(self, text, callback, primary=False):
         button = QPushButton(text)
         button.setProperty("primary", primary)
@@ -710,6 +813,154 @@ class Acorn(QMainWindow):
         )
         subtitle.setWordWrap(True)
         left.addWidget(subtitle)
+
+        # The original acorn is the Little List launcher.
+        self.little_list_emblem = emblem
+
+        def update_acorn_tooltip():
+            remaining = self.tasks.remaining_count()
+
+            emblem.setToolTip(
+                '<div style="padding: 5px 8px;">'
+                '<b>The Little List</b><br>'
+                f'{remaining} remaining'
+                '</div>'
+            )
+
+            emblem.setAccessibleName(
+                f"The Little List, {remaining} remaining"
+            )
+
+        self.tasks.tasks_changed.connect(
+            update_acorn_tooltip
+        )
+
+        update_acorn_tooltip()
+
+        emblem.setStyleSheet(
+            emblem.styleSheet() +
+            """
+            QToolTip {
+                background-color: #40583a;
+                color: #fff9ed;
+                border: 1px solid #819b73;
+                border-radius: 7px;
+                padding: 5px;
+                font-size: 12px;
+            }
+            """
+        )
+
+        # Illustrated Grove navigation card.
+        from PySide6.QtWidgets import QSizePolicy
+
+        self.dashboard_button = self.button(
+            "",
+            self.show_dashboard
+        )
+
+        self.dashboard_button.setObjectName("groveNavigation")
+        self.dashboard_button.setAccessibleName(
+            "The Grove dashboard"
+        )
+
+        self.dashboard_button.setToolTip(
+            "Overview of all projects, tickets and tasks"
+        )
+
+        self.dashboard_button.setMinimumHeight(76)
+        self.dashboard_button.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed
+        )
+
+        self.dashboard_button.setCheckable(True)
+
+        self.dashboard_button.setStyleSheet("""
+            QPushButton#groveNavigation {
+                background: #cadbc1;
+                border: 1px solid #a9bf9b;
+                border-radius: 10px;
+                padding: 0px;
+            }
+
+            QPushButton#groveNavigation:hover {
+                background: #bed2b3;
+                border-color: #91a987;
+            }
+
+            QPushButton#groveNavigation:checked {
+                background: #b3caa7;
+                border: 2px solid #819b73;
+            }
+
+            QPushButton#groveNavigation:pressed {
+                background: #a9c29c;
+            }
+        """)
+
+        grove_row = QHBoxLayout(self.dashboard_button)
+        grove_row.setContentsMargins(10, 8, 8, 8)
+        grove_row.setSpacing(8)
+
+        grove_icon = QLabel()
+        grove_icon.setPixmap(
+            QIcon(asset("grove")).pixmap(48, 48)
+        )
+        grove_icon.setFixedSize(48, 48)
+        grove_icon.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        grove_icon.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents
+        )
+
+        grove_icon.setStyleSheet(
+            "background: transparent; border: none;"
+        )
+
+        grove_row.addWidget(grove_icon)
+
+        grove_text = QWidget()
+        grove_text.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents
+        )
+        grove_text.setStyleSheet(
+            "background: transparent; border: none;"
+        )
+
+        grove_text_layout = QVBoxLayout(grove_text)
+        grove_text_layout.setContentsMargins(0, 0, 0, 0)
+        grove_text_layout.setSpacing(2)
+
+        self.grove_nav_title = QLabel("The Grove")
+        self.grove_nav_title.setStyleSheet(
+            "font-family: Georgia;"
+            "font-size: 18px;"
+            "font-weight: bold;"
+            "color: #354832;"
+            "background: transparent;"
+            "border: none;"
+        )
+
+        grove_subtitle = QLabel(
+            "Your projects at a glance"
+        )
+        grove_subtitle.setWordWrap(True)
+        grove_subtitle.setStyleSheet(
+            "font-size: 11px;"
+            "color: #617e55;"
+            "background: transparent;"
+            "border: none;"
+        )
+
+        grove_text_layout.addWidget(self.grove_nav_title)
+        grove_text_layout.addWidget(grove_subtitle)
+
+        grove_row.addWidget(grove_text, 1)
+
+        left.addWidget(self.dashboard_button)
 
         left.addSpacing(8)
 
@@ -903,6 +1154,15 @@ class Acorn(QMainWindow):
         self.heading_family = (
             heading_families[0]
             if heading_families else "Georgia"
+        )
+
+        self.grove_nav_title.setStyleSheet(
+            'font-family: "' + self.heading_family + '";'
+            'font-size: 21px;'
+            'font-weight: 600;'
+            'color: #354832;'
+            'background: transparent;'
+            'border: none;'
         )
 
         self.title = TitleEditor()
@@ -1108,6 +1368,14 @@ class Acorn(QMainWindow):
         utility.setSpacing(10)
 
         utility.addWidget(self.status)
+
+        self.checklist_progress = self.label("")
+        self.checklist_progress.setStyleSheet(
+            "color: #526d4c; font-size: 12px;"
+            "font-weight: 600;"
+        )
+        self.checklist_progress.hide()
+        utility.addWidget(self.checklist_progress)
         utility.addStretch(1)
 
         folderbar = QHBoxLayout()
@@ -1291,13 +1559,129 @@ class Acorn(QMainWindow):
 
         right.addWidget(self.pages, 1)
 
+        from PySide6.QtGui import QIcon as ForageIcon
+        from PySide6.QtCore import QSize as ForageSize
+        from pathlib import Path as ForagePath
+
+        self.forage_button = QPushButton(
+            "Forage\\nFind what you've tucked away"
+        )
+
+        self.forage_button.setIcon(
+            ForageIcon(
+                str(
+                    ForagePath(__file__).resolve().parent
+                    / "assets" / "forage.svg"
+                )
+            )
+        )
+
+        self.forage_button.setIconSize(
+            ForageSize(34, 34)
+        )
+
+        self.forage_button.setMinimumHeight(56)
+        self.forage_button.clicked.connect(self.show_forage)
+
+        self.forage_button.setToolTip(
+            "Search tickets, tasks and projects"
+        )
+
+        self.forage_button.setCheckable(True)
+
+        self.forage_button.setStyleSheet("""
+            QPushButton {
+                background: #e4eadf;
+                border: 1px solid #b9cbae;
+                border-radius: 8px;
+                padding: 10px;
+                text-align: left;
+                color: #40583a;
+                font-weight: bold;
+            }
+            QPushButton:hover {
+                background: #d3dfca;
+            }
+            QPushButton:checked {
+                background: #b8cfa9;
+            }
+        """)
+
+        forage_parent = self.dashboard_button.parentWidget()
+        forage_layout = forage_parent.layout()
+
+        if forage_layout is None:
+            raise RuntimeError(
+                "Cannot locate Grove navigation layout."
+            )
+
+        forage_position = forage_layout.indexOf(
+            self.dashboard_button
+        )
+
+        if forage_position < 0:
+            forage_layout.addWidget(self.forage_button)
+        else:
+            forage_layout.insertWidget(
+                forage_position + 1,
+                self.forage_button
+            )
+
+        from acorn_dashboard import AcornDashboard
+
+        self.workspace = QStackedWidget()
+        self.notebook_workspace = main
+
+        self.dashboard = AcornDashboard(self, db)
+
+        self.workspace.addWidget(main)
+        self.workspace.addWidget(self.dashboard)
+
+        from acorn_search_ui import ForageWorkspace
+
+        self.forage = ForageWorkspace(self, db)
+        self.workspace.addWidget(self.forage)
+
         splitter.addWidget(sidebar)
-        splitter.addWidget(main)
+        splitter.addWidget(self.workspace)
         splitter.setSizes([310, 890])
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
 
+        from acorn_project_tasks import ProjectTaskPanel
+
+        self.project_task_panel = ProjectTaskPanel(
+            self, main
+        )
+
         self.clear_editor()
+
+    def ensure_task_project(self, name):
+        name = name.strip()
+
+        for ident, existing in self.task_projects().items():
+            if existing.casefold() == name.casefold():
+                return ident
+
+        with db:
+            cursor = db.execute(
+                "INSERT INTO folders (name) VALUES (?)",
+                (name,)
+            )
+
+        return cursor.lastrowid
+
+    def task_projects(self):
+        return {
+            row["id"]: row["name"]
+            for row in db.execute(
+                "SELECT id, name FROM folders ORDER BY name"
+            )
+        }
+
+    def task_project_changed(self):
+        if hasattr(self, "tasks"):
+            self.tasks.sync_projects()
 
     def folder_name(self, folder_id):
         if folder_id is None:
@@ -1307,6 +1691,44 @@ class Acorn(QMainWindow):
             (folder_id,)
         ).fetchone()
         return row["name"] if row else "Unsorted"
+
+    def show_forage(self):
+        self.save(refresh=False)
+        self.dashboard_button.setChecked(False)
+        self.forage_button.setChecked(True)
+
+        self.workspace.setCurrentWidget(self.forage)
+        self.forage.activate()
+
+    def hide_forage(self):
+        if hasattr(self, "forage_button"):
+            self.forage_button.setChecked(False)
+
+        if hasattr(self, "workspace"):
+            self.workspace.setCurrentWidget(
+                self.notebook_workspace
+            )
+
+    def show_dashboard(self):
+        if hasattr(self, "forage_button"):
+            self.forage_button.setChecked(False)
+
+        self.dashboard_button.setChecked(True)
+        self.save(refresh=False)
+        self.workspace.setCurrentWidget(self.dashboard)
+        self.dashboard.refresh()
+
+    def hide_dashboard(self):
+        if hasattr(self, "forage_button"):
+            self.forage_button.setChecked(False)
+
+        if hasattr(self, "dashboard_button"):
+            self.dashboard_button.setChecked(False)
+
+        if hasattr(self, "workspace"):
+            self.workspace.setCurrentWidget(
+                self.notebook_workspace
+            )
 
     def refresh(self, *_):
         previous = self.loading
@@ -1490,6 +1912,12 @@ class Acorn(QMainWindow):
         finally:
             self.loading = previous
 
+        if hasattr(self, "dashboard"):
+            self.dashboard.schedule_refresh()
+
+        if hasattr(self, "project_task_panel"):
+            self.project_task_panel.refresh_context()
+
     def select_first(self):
         for i in range(self.tree.topLevelItemCount()):
             group = self.tree.topLevelItem(i)
@@ -1507,6 +1935,8 @@ class Acorn(QMainWindow):
             return
 
         kind, value = data
+
+        self.hide_dashboard()
 
         if kind == "ticket" and value == self.current:
             return
@@ -1544,6 +1974,7 @@ class Acorn(QMainWindow):
                 )
 
     def clear_editor(self):
+        self.checklist_progress.hide()
         self.format_toolbar.hide()
         previous = self.loading
         self.loading = True
@@ -1567,6 +1998,9 @@ class Acorn(QMainWindow):
         self.pages.setCurrentWidget(self.editor)
         self.reading = False
         self.loading = previous
+
+        if hasattr(self, "project_task_panel"):
+            self.project_task_panel.refresh_context()
 
     def load(self, ticket_id):
         row = db.execute(
@@ -1625,7 +2059,11 @@ class Acorn(QMainWindow):
         else:
             self.show_editor()
 
+        if hasattr(self, "project_task_panel"):
+            self.project_task_panel.refresh_context()
+
     def new_ticket(self):
+        self.hide_dashboard()
         self.save(refresh=False)
         self.paste_timer.stop()
 
@@ -1786,7 +2224,9 @@ class Acorn(QMainWindow):
         if self.loading or self.current is None or self.trash:
             return
 
-        title = self.title.text().strip() or "Untitled ticket"
+        title = self.clean_ticket_title(
+            self.title.text()
+        )
         body = self.editor.toPlainText()
 
         existing = db.execute(
@@ -2704,9 +3144,15 @@ class Acorn(QMainWindow):
                 fragment += 1
 
             centered = (
-                reading
-                or cursor.currentTable() is not None
+                cursor.currentTable() is not None
+                or (
+                    reading
+                    and (heading > 0 or divider)
+                )
             )
+
+            if block.textList() is not None:
+                centered = False
 
             fmt.setAlignment(
                 Qt.AlignmentFlag.AlignHCenter
@@ -3379,6 +3825,137 @@ class Acorn(QMainWindow):
 
         return sections
 
+    def markdown_task_offsets(self, markdown):
+        pattern = re.compile(
+            '^[ \\t]*(?:[-+*]|\\d+[.)])[ \\t]+\\[([ xX])\\](?=[ \\t]|$)',
+            re.MULTILINE
+        )
+
+        offsets = []
+        position = 0
+
+        for kind, content, language in self.split_preview(
+            markdown
+        ):
+            start = markdown.find(content, position)
+
+            if start < 0:
+                continue
+
+            position = start + len(content)
+
+            if kind == "markdown":
+                offsets.extend(
+                    start + match.start(1)
+                    for match in pattern.finditer(content)
+                )
+
+        return offsets
+
+    def update_checklist_progress(self):
+        markdown = self.editor.toPlainText()
+        offsets = self.markdown_task_offsets(markdown)
+
+        total = len(offsets)
+        completed = sum(
+            markdown[pos].lower() == "x"
+            for pos in offsets
+        )
+
+        if total:
+            percent = round(100 * completed / total)
+
+            self.checklist_progress.setText(
+                f"{completed}/{total} tasks complete"
+                f" · {percent}%"
+            )
+            self.checklist_progress.show()
+        else:
+            self.checklist_progress.hide()
+
+    def bind_markdown_tasks(self, browser, content, start):
+        from PySide6.QtGui import QTextBlockFormat
+
+        pattern = re.compile(
+            '^[ \\t]*(?:[-+*]|\\d+[.)])[ \\t]+\\[([ xX])\\](?=[ \\t]|$)',
+            re.MULTILINE
+        )
+
+        offsets = [
+            start + match.start(1)
+            for match in pattern.finditer(content)
+        ]
+
+        blocks = []
+        block = browser.document().begin()
+
+        while block.isValid():
+            if block.blockFormat().marker() in (
+                QTextBlockFormat.MarkerType.Checked,
+                QTextBlockFormat.MarkerType.Unchecked
+            ):
+                blocks.append(block.blockNumber())
+
+            block = block.next()
+
+        # Fail safely if Qt parsed a different number of
+        # tasks than the source mapper identified.
+        browser._task_mapping = (
+            dict(zip(blocks, offsets))
+            if len(blocks) == len(offsets)
+            else {}
+        )
+
+        ticket_id = self.current
+
+        browser._task_callback = (
+            lambda pos, tid=ticket_id:
+                self.toggle_markdown_task(pos, tid)
+        )
+
+    def toggle_markdown_task(self, position, ticket_id):
+        if (
+            self.current != ticket_id
+            or self.current is None
+            or self.trash
+            or not self.reading
+        ):
+            return
+
+        markdown = self.editor.toPlainText()
+
+        if position not in self.markdown_task_offsets(markdown):
+            return
+
+        if markdown[position] not in " xX":
+            return
+
+        scroll = self.preview_scroll.verticalScrollBar().value()
+
+        replacement = (
+            " " if markdown[position].lower() == "x"
+            else "x"
+        )
+
+        updated = (
+            markdown[:position]
+            + replacement
+            + markdown[position + 1:]
+        )
+
+        self.editor.setPlainText(updated)
+        self.save(refresh=False)
+        self.show_reader()
+
+        def restore_scroll():
+            if self.current == ticket_id and self.reading:
+                self.preview_scroll.verticalScrollBar().setValue(
+                    scroll
+                )
+
+        QTimer.singleShot(0, restore_scroll)
+        QTimer.singleShot(80, restore_scroll)
+
     def clear_preview(self):
         while self.preview_layout.count():
             item = self.preview_layout.takeAt(0)
@@ -3395,10 +3972,19 @@ class Acorn(QMainWindow):
 
         markdown = self.editor.toPlainText()
         first_section = True
+        source_position = 0
 
         for kind, content, language in self.split_preview(
             markdown
         ):
+            section_start = markdown.find(
+                content, source_position
+            )
+
+            if section_start >= 0:
+                source_position = (
+                    section_start + len(content)
+                )
             if kind == "code":
                 card = CodeCard(content, language)
                 self.preview_layout.addWidget(card)
@@ -3416,6 +4002,11 @@ class Acorn(QMainWindow):
                     remove_title=first_section
                 )
 
+                if section_start >= 0:
+                    self.bind_markdown_tasks(
+                        browser, content, section_start
+                    )
+
             first_section = False
 
         self.preview_layout.addStretch()
@@ -3425,9 +4016,11 @@ class Acorn(QMainWindow):
         self.preview_scroll.verticalScrollBar().setValue(0)
 
         self.reading = True
+        self.update_checklist_progress()
         self.edit_btn.setText("Edit ticket")
 
     def show_editor(self):
+        self.checklist_progress.hide()
         self.format_toolbar.setVisible(
             self.current is not None and not self.trash
         )
@@ -3455,6 +4048,7 @@ class Acorn(QMainWindow):
             self.status.setText("Copied to clipboard")
 
     def switch(self, trash):
+        self.hide_dashboard()
         self.save(refresh=False)
         self.trash = trash
         self.clear_editor()
@@ -3563,9 +4157,28 @@ class Acorn(QMainWindow):
         with QSignalBlocker(self.search):
             self.search.clear()
 
+        self.task_project_changed()
         self.refresh()
         self.breadcrumb.setText(name)
         self.status.setText("Folder created")
+
+        if (
+            hasattr(self, "tasks")
+            and self.tasks.folders is not None
+        ):
+            store = self.tasks.folders
+
+            if store.find(name) is None:
+                store.records[name] = {
+                    "project_id": fid
+                }
+
+                try:
+                    store.save()
+                    self.tasks.sync_projects()
+                except Exception as exc:
+                    store.records.pop(name, None)
+                    self.tasks.warn(str(exc))
 
     def rename_folder(self, fid):
         name = self.folder_prompt(
@@ -3588,6 +4201,7 @@ class Acorn(QMainWindow):
             )
             return
 
+        self.task_project_changed()
         self.refresh()
 
         if self.current_folder == fid:
@@ -3619,6 +4233,7 @@ class Acorn(QMainWindow):
                 "Unsorted" + (" / Ticket" if self.current else "")
             )
 
+        self.task_project_changed()
         self.refresh()
 
     def change_folder(self, index):
@@ -3923,10 +4538,18 @@ class Acorn(QMainWindow):
         menu.exec(self.tree.viewport().mapToGlobal(position))
 
     def closeEvent(self, event):
+        if hasattr(self, "forage"):
+            if not self.forage.shutdown():
+                event.ignore()
+                return
+
         if hasattr(self, "tasks"):
             if not self.tasks.shutdown():
                 event.ignore()
                 return
+
+        if hasattr(self, "project_task_panel"):
+            self.project_task_panel.save_state()
 
         self.settings.setValue(
             "window_geometry", self.saveGeometry()
@@ -3975,6 +4598,10 @@ class Acorn(QMainWindow):
             ("codeblock", "Code block", "", "Markdown editor"),
             ("link", "Insert link", "", "Markdown editor"),
             ("rule", "Horizontal divider", "", "Markdown editor"),
+
+            # System-wide; registered by Pocket Acorn, not by Acorn.
+            ("pocket_capture", "Pocket Acorn, from anywhere",
+             POCKET_DEFAULT_SHORTCUT, "Pocket Acorn"),
         ]
 
     def shortcut_values(self):
@@ -4049,6 +4676,9 @@ class Acorn(QMainWindow):
             self.keyboard_shortcuts.append(shortcut)
 
         for key, label, default, group in self.shortcut_definitions():
+            if group == "Pocket Acorn":
+                continue
+
             if group == "Notebook":
                 bind(
                     key,
@@ -4102,6 +4732,9 @@ class Acorn(QMainWindow):
             QDialog, QKeySequenceEdit, QScrollArea,
             QGridLayout, QFrame, QWidget
         )
+
+        # Pocket Acorn may have changed its shortcut meanwhile.
+        self.settings.sync()
 
         definitions = self.shortcut_definitions()
         values = self.shortcut_values()
@@ -4405,6 +5038,21 @@ class Acorn(QMainWindow):
         feedback.setWordWrap(True)
         layout.addWidget(feedback)
 
+        from PySide6.QtWidgets import QCheckBox
+
+        pocket_login = QCheckBox(
+            "Start Pocket Acorn when I log in"
+        )
+        pocket_login.setToolTip(
+            "Pocket Acorn captures little thoughts from anywhere. "
+            "Press Cmd/Ctrl+, in its window for its own settings."
+        )
+        pocket_login.setChecked(
+            str(self.settings.value(POCKET_LOGIN_KEY, True)).lower()
+            not in ("false", "0", "no")
+        )
+        layout.addWidget(pocket_login)
+
         buttons = QHBoxLayout()
 
         reset = QPushButton("Restore defaults")
@@ -4544,7 +5192,19 @@ class Acorn(QMainWindow):
                     editor.keySequence().toString(portable)
                 )
 
+            self.settings.setValue(
+                POCKET_LOGIN_KEY, pocket_login.isChecked()
+            )
+
             self.settings.sync()
+
+            # Pocket Acorn re-registers its system-wide shortcut.
+            try:
+                import acorn_pocket
+                acorn_pocket.notify("reload")
+            except Exception:
+                pass
+
             dialog.accept()
 
         for editor in editors.values():

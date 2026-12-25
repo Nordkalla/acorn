@@ -19,7 +19,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Dependency installation failed."
 }
 
-& $python -m py_compile acorn.pyw acorn_library.py acorn_tasks.py
+& $python -m py_compile acorn.pyw acorn_library.py acorn_tasks.py acorn_draft.py acorn_folders.py acorn_task_drag.py acorn_project_tasks.py acorn_dashboard.py acorn_search.py acorn_embeddings.py acorn_search_related.py acorn_search_ui.py acorn_pocket.py acorn_pocket_queue.py acorn_pocket_platform.py
 
 if ($LASTEXITCODE -ne 0) {
     throw "Python validation failed."
