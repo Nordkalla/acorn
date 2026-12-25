@@ -80,3 +80,6 @@ __pycache__/
 !/acorn_pocket_service_test.py
 !/install-mac.sh
 !/uninstall-mac.sh
+
+# Changelog
+!/CHANGELOG.md

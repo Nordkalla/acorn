@@ -141,6 +141,10 @@ The same controls are available from Terminal:
 
 Logs are in `~/Library/Logs/Acorn/` (`pocket.log`, `menubar.log`).
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## Privacy
 
 Acorn stores its notebook and tasks locally.
