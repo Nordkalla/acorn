@@ -15,18 +15,26 @@ merges them, immediately when it is open, otherwise at next launch.
 
 In the capture window: Enter adds, Escape dismisses, Cmd/Ctrl+,
 opens settings, Cmd/Ctrl+Q quits Pocket Acorn.
+
+Quitting, by any route (Cmd/Ctrl+Q, --quit, the menu bar controller,
+SIGTERM from launchd), is graceful and exits with status 0, so launchd
+never restarts a deliberate stop. A half-typed thought is kept as a
+draft and returns in the capture window next time.
 """
 
 import argparse
 import getpass
 import hashlib
 import os
+import signal
+import socket as socketlib
 import sys
 import time
 from pathlib import Path
 
 from PySide6.QtCore import (
-    QDir, QLockFile, QObject, QProcess, QSettings, Qt, QTimer
+    QDir, QLockFile, QObject, QProcess, QSettings, QSocketNotifier, Qt,
+    QTimer
 )
 from PySide6.QtGui import (
     QColor, QCursor, QGuiApplication, QIcon, QKeySequence,
@@ -51,6 +59,10 @@ INBOX = Path(
     os.environ.get("ACORN_POCKET_INBOX") or ROOT / "pocket_inbox"
 )
 DRY_RUN = os.environ.get("ACORN_POCKET_DRY") == "1"
+
+# A thought still being typed when Pocket quits. Inside the private
+# inbox, but never a *.json, so Acorn never mistakes it for a capture.
+DRAFT = INBOX / ".pocket-draft.txt"
 
 UI_FONT = "Helvetica Neue" if sys.platform == "darwin" else "Segoe UI"
 
@@ -175,15 +187,80 @@ def instance_key():
     ).hexdigest()[:12]
 
 
+def runtime_dir():
+    """Where the instance lock and control socket live.
+
+    On macOS, TMPDIR differs between launchd jobs, Terminal and
+    sandboxed helpers, so a lock there would not stop a duplicate
+    started from somewhere else. A fixed per-user folder does.
+    """
+
+    override = os.environ.get("ACORN_RUNTIME_DIR")
+
+    if override:
+        folder = Path(override)
+    elif sys.platform == "darwin":
+        folder = (
+            Path.home() / "Library" / "Application Support"
+            / "Acorn" / "run"
+        )
+
+        # Unix socket paths are limited to 104 bytes.
+        if len(str(folder / instance_key())) + 16 > 100:
+            folder = Path(f"/tmp/acorn-{os.getuid()}")
+    else:
+        return Path(QDir.tempPath())
+
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return folder
+
+
+def server_name():
+    if sys.platform == "win32":
+        return instance_key()  # A named pipe, not a path.
+
+    return str(runtime_dir() / instance_key())
+
+
 def lock_path():
-    return str(Path(QDir.tempPath()) / f"{instance_key()}.lock")
+    return str(runtime_dir() / f"{instance_key()}.lock")
+
+
+def query(command, timeout=400):
+    """Send a command and return the reply line ("" if none), or None
+    if no Pocket Acorn could be reached."""
+
+    socket = QLocalSocket()
+    socket.connectToServer(server_name())
+
+    if not socket.waitForConnected(timeout):
+        return None
+
+    socket.write((command + "\n").encode("utf-8"))
+    socket.flush()
+    socket.waitForBytesWritten(timeout)
+
+    reply = ""
+    deadline = time.monotonic() + timeout / 1000
+
+    while not socket.canReadLine() and time.monotonic() < deadline:
+        if not socket.waitForReadyRead(
+            max(1, int((deadline - time.monotonic()) * 1000))
+        ):
+            break
+
+    if socket.canReadLine():
+        reply = bytes(socket.readLine()).decode("utf-8", "replace").strip()
+
+    socket.disconnectFromServer()
+    return reply
 
 
 def send_command(command, timeout=400):
     """Send a command to the running Pocket Acorn. True if reached."""
 
     socket = QLocalSocket()
-    socket.connectToServer(instance_key())
+    socket.connectToServer(server_name())
 
     if not socket.waitForConnected(timeout):
         return False
@@ -195,14 +272,26 @@ def send_command(command, timeout=400):
     return True
 
 
+def is_responsive(timeout=400):
+    """True only if Pocket's event loop answers, not merely its socket."""
+
+    return query("ping", timeout) == "pong"
+
+
 def ensure_running():
     """Start Pocket Acorn in the background unless it already runs.
 
     Called by Acorn at launch. Returns True if Pocket is (now) running.
+    On macOS the LaunchAgent is preferred, so launchd owns the process.
     """
 
     if send_command("ping", timeout=250):
         return True
+
+    if sys.platform == "darwin":
+        import acorn_pocket_service as service
+
+        return service.start(wait=0) is not False
 
     command = platform_services.pocket_command()
 
@@ -210,6 +299,38 @@ def ensure_running():
         command[0], command[1:], str(ROOT)
     )
     return bool(started)
+
+
+def load_draft():
+    try:
+        return DRAFT.read_text(encoding="utf-8")[:pocket_queue.MAX_TEXT]
+    except (FileNotFoundError, OSError, UnicodeDecodeError):
+        return ""
+
+
+def save_draft(text):
+    """Keep (or forget) the unsent thought. Never raises."""
+
+    try:
+        if not (text or "").strip():
+            DRAFT.unlink(missing_ok=True)
+            return
+
+        pocket_queue.ensure_inbox(INBOX)
+        temporary = DRAFT.with_name(DRAFT.name + ".tmp")
+        fd = os.open(
+            temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600
+        )
+
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+        os.replace(temporary, DRAFT)
+
+    except OSError as exc:
+        print("Pocket Acorn: draft not kept:", exc, file=sys.stderr)
 
 
 def notify(command):
@@ -298,6 +419,9 @@ class PocketWindow(QWidget):
         self.stack.addWidget(self.build_capture())
         self.stack.addWidget(self.build_settings())
         self.show_page(0)
+
+        # A thought left unsent when Pocket last stopped.
+        self.entry.setText(load_draft())
 
         QShortcut(
             QKeySequence("Ctrl+,"), self, activated=self.open_settings
@@ -657,9 +781,9 @@ class PocketAcorn(QObject):
         )
 
         # We hold the lock, so any existing socket is stale.
-        QLocalServer.removeServer(instance_key())
+        QLocalServer.removeServer(server_name())
 
-        if not self.server.listen(instance_key()):
+        if not self.server.listen(server_name()):
             print(
                 "Pocket Acorn: control channel unavailable:",
                 self.server.errorString(), file=sys.stderr
@@ -721,7 +845,10 @@ class PocketAcorn(QObject):
                 "utf-8", "replace"
             ).strip()
 
-            if command == "show":
+            if command == "ping":
+                socket.write(b"pong\n")
+                socket.flush()
+            elif command == "show":
                 if not self.window.isVisible():
                     self.window.toggle()
             elif command == "settings":
@@ -733,9 +860,46 @@ class PocketAcorn(QObject):
                 QTimer.singleShot(0, self.quit)
 
     def quit(self):
+        save_draft(self.window.entry.text())
         self.services.hotkey.unregister()
         self.server.close()
         self.app.quit()
+
+
+def install_signal_handlers(controller):
+    """Quit gracefully on SIGTERM/SIGINT/SIGHUP (launchctl, Ctrl+C).
+
+    Python handlers only run when the interpreter has control, so the
+    signal is relayed through a socket that Qt's event loop watches:
+    no polling timer, no idle wake-ups.
+    """
+
+    reader, writer = socketlib.socketpair()
+    reader.setblocking(False)
+    writer.setblocking(False)
+    signal.set_wakeup_fd(writer.fileno())
+
+    def handle(*_):
+        pass  # The wake-up byte does the work.
+
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(number, handle)
+
+    notifier = QSocketNotifier(
+        reader.fileno(), QSocketNotifier.Type.Read, controller
+    )
+
+    def woke():
+        try:
+            reader.recv(64)
+        except OSError:
+            pass
+        controller.quit()
+
+    notifier.activated.connect(woke)
+
+    # Keep the sockets alive as long as the controller.
+    controller._signal_sockets = (reader, writer, notifier)
 
 
 # ---------------------------------------------------------------- main
@@ -785,6 +949,9 @@ def main(argv=None):
     pocket_queue.ensure_inbox(INBOX)
 
     controller = PocketAcorn(app, services)
+
+    if os.name != "nt":
+        install_signal_handlers(controller)
 
     if args.settings:
         controller.window.open_settings()

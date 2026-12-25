@@ -9,6 +9,7 @@ interface, so the capture window itself stays portable:
     services.hotkey                 # .register(text), .unregister()
     services.focus                  # .remember(), .restore()
     services.login_item             # .enabled(), .set_enabled(bool)
+    launch_agents_dir(), log_dir()  # macOS LaunchAgent locations
     services.configure_window(w)    # float over every space
     services.activate(w)            # bring the capture window forward
 
@@ -51,6 +52,48 @@ NATIVE = QKeySequence.SequenceFormat.NativeText
 
 K = Qt.Key
 M = Qt.KeyboardModifier
+
+
+# macOS LaunchAgents. Overridable so tests never touch the real ones.
+LAUNCHD_PREFIX = os.environ.get("ACORN_LAUNCHD_PREFIX") or "com.nordkalla.acorn"
+POCKET_LABEL = LAUNCHD_PREFIX + ".pocket"
+MENUBAR_LABEL = LAUNCHD_PREFIX + ".menubar"
+
+# Passed on to launchd jobs, so an isolated test instance stays isolated.
+TEST_ENVIRONMENT = (
+    "ACORN_POCKET_INSTANCE", "ACORN_POCKET_INBOX", "ACORN_POCKET_DRY",
+    "ACORN_RUNTIME_DIR", "ACORN_LAUNCHD_PREFIX", "ACORN_LAUNCH_AGENTS",
+    "ACORN_LOG_DIR",
+)
+
+
+def launch_agents_dir():
+    return Path(
+        os.environ.get("ACORN_LAUNCH_AGENTS")
+        or Path.home() / "Library" / "LaunchAgents"
+    )
+
+
+def log_dir():
+    return Path(
+        os.environ.get("ACORN_LOG_DIR")
+        or Path.home() / "Library" / "Logs" / "Acorn"
+    )
+
+
+def job_environment():
+    environment = {
+        key: os.environ[key] for key in TEST_ENVIRONMENT
+        if os.environ.get(key)
+    }
+
+    # A dry (test) instance must not open real windows either.
+    if environment.get("ACORN_POCKET_DRY") == "1":
+        environment["QT_QPA_PLATFORM"] = os.environ.get(
+            "QT_QPA_PLATFORM", "offscreen"
+        )
+
+    return environment
 
 
 def parse_shortcut(text):
@@ -493,35 +536,48 @@ class MacFocus(FocusKeeper):
 
 
 class MacLoginItem(LoginItem):
+    """Pocket Acorn's user LaunchAgent.
 
-    LABEL = "com.nordkalla.acorn.pocket"
+    The agent stays installed whether or not Pocket starts at login:
+    Launch at Login only flips RunAtLoad. launchd therefore always
+    knows the job, so Start, Stop and Restart work the same way, and
+    status comes from launchd rather than from guesswork.
+
+    KeepAlive restarts Pocket only after a crash (a signal such as
+    SIGSEGV or SIGABRT). A deliberate quit, Stop, SIGTERM or force
+    quit is respected and never triggers an automatic restart.
+    """
+
+    @property
+    def label(self):
+        return POCKET_LABEL
 
     @property
     def path(self):
-        return (
-            Path.home() / "Library" / "LaunchAgents"
-            / f"{self.LABEL}.plist"
-        )
+        return launch_agents_dir() / f"{self.label}.plist"
 
-    def definition(self):
-        logs = Path.home() / "Library" / "Logs" / "Acorn"
+    def definition(self, enabled=True):
+        log = str(log_dir() / "pocket.log")
 
-        return {
-            "Label": self.LABEL,
+        definition = {
+            "Label": self.label,
             # sys.executable, unresolved, keeps the virtual env.
             "ProgramArguments": pocket_command(),
             "WorkingDirectory": str(ROOT),
-            "RunAtLoad": True,
-            # Restart after a crash, but respect a deliberate quit.
-            "KeepAlive": {"SuccessfulExit": False},
+            "RunAtLoad": bool(enabled),
+            "KeepAlive": {"Crashed": True},
             "ProcessType": "Interactive",
             "LimitLoadToSessionType": "Aqua",
-            "StandardOutPath": str(logs / "pocket.log"),
-            "StandardErrorPath": str(logs / "pocket.log"),
+            "StandardOutPath": log,
+            "StandardErrorPath": log,
         }
 
-    def enabled(self):
-        return self.path.exists()
+        environment = job_environment()
+
+        if environment:
+            definition["EnvironmentVariables"] = environment
+
+        return definition
 
     def current(self):
         try:
@@ -529,32 +585,46 @@ class MacLoginItem(LoginItem):
         except Exception:
             return None
 
+    def enabled(self):
+        current = self.current()
+        return bool(current and current.get("RunAtLoad"))
+
     def ensure(self, enabled):
-        if enabled and self.current() == self.definition():
+        current = self.current()
+
+        if current == self.definition(enabled):
             return True, ""
-        if not enabled and not self.enabled():
+
+        # Never create an agent just to say "do not start": after an
+        # uninstall, Pocket must not quietly reinstall itself.
+        if not enabled and current is None:
             return True, ""
+
         return self.set_enabled(enabled)
 
     def set_enabled(self, enabled):
         try:
-            if not enabled:
-                self.path.unlink(missing_ok=True)
-                return True, ""
-
-            definition = self.definition()
+            definition = self.definition(enabled)
             Path(definition["StandardErrorPath"]).parent.mkdir(
                 parents=True, exist_ok=True
             )
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-
-            temporary = self.path.with_suffix(".plist.tmp")
-            temporary.write_bytes(plistlib.dumps(definition))
-            os.replace(temporary, self.path)
+            write_plist(self.path, definition)
             return True, ""
 
         except OSError as exc:
             return False, f"Launch at login could not be changed: {exc}"
+
+    def remove(self):
+        self.path.unlink(missing_ok=True)
+
+
+def write_plist(path, definition):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    temporary = path.with_suffix(".plist.tmp")
+    temporary.write_bytes(plistlib.dumps(definition))
+    os.replace(temporary, path)
 
 
 class MacServices(Services):

@@ -73,3 +73,10 @@ __pycache__/
 
 # Private Pocket Acorn capture queue
 /pocket_inbox/
+
+# macOS login services and menu bar controller
+!/acorn_pocket_service.py
+!/acorn_pocket_menubar.py
+!/acorn_pocket_service_test.py
+!/install-mac.sh
+!/uninstall-mac.sh

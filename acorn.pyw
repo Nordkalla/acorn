@@ -5198,6 +5198,15 @@ class Acorn(QMainWindow):
 
             self.settings.sync()
 
+            # Apply Launch at Login now, even while Pocket is stopped.
+            try:
+                import acorn_pocket_platform
+                acorn_pocket_platform.current().login_item.ensure(
+                    pocket_login.isChecked()
+                )
+            except Exception as exc:
+                print("Pocket Acorn login item:", exc, file=sys.stderr)
+
             # Pocket Acorn re-registers its system-wide shortcut.
             try:
                 import acorn_pocket
